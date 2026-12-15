@@ -1,70 +1,99 @@
+use crate::Host;
 use crate::eval::evaluate;
 use sunsnake_core::*;
 
 pub const INF: i32 = 32_000;
 pub const MATE: i32 = 30_000;
 
-fn quiesce(pos: &Position, mut alpha: i32, beta: i32) -> i32 {
-    let stand_pat = evaluate(pos);
-    if stand_pat >= beta {
-        return stand_pat;
-    } else if stand_pat > alpha {
-        alpha = stand_pat;
-    }
-    for &cap in generate_captures_dyn(pos).iter() {
-        let mut child = *pos;
-        make_move_dyn(&mut child, cap);
-        let score = -quiesce(&child, -beta, -alpha);
-        if score >= beta {
-            return score;
-        } else if score > alpha {
-            alpha = score;
-        }
-    }
-
-    alpha
+pub struct Search<'a, H: Host> {
+    host: &'a mut H,
+    start: u32,
+    budget: u32,
+    nodes: u64,
+    stopped: bool,
 }
 
-fn negamax(pos: &Position, depth: i32, mut alpha: i32, beta: i32, ply: i32) -> i32 {
-    if depth <= 0 {
-        return quiesce(pos, alpha, beta);
+impl<'a, H: Host> Search<'a, H> {
+    pub fn new(host: &'a mut H) -> Self {
+        Self { host, start: 0, budget: 0, nodes: 0, stopped: false }
     }
 
-    let moves = generate_moves_dyn(pos);
-    if moves.is_empty() {
-        return if pos.in_check() { -MATE + ply } else { 0 };
-    }
-
-    for &m in moves.iter() {
-        let mut child = *pos;
-        make_move_dyn(&mut child, m);
-        let score = -negamax(&child, depth - 1, -beta, -alpha, ply + 1);
-        if score >= beta {
-            return score;
+    fn quiesce(&mut self, pos: &Position, mut alpha: i32, beta: i32) -> i32 {
+        self.nodes += 1;
+        let stand_pat = evaluate(pos);
+        if stand_pat >= beta {
+            return stand_pat;
+        } else if stand_pat > alpha {
+            alpha = stand_pat;
         }
-        if score > alpha {
-            alpha = score
+        for &cap in generate_captures_dyn(pos).iter() {
+            let mut child = *pos;
+            make_move_dyn(&mut child, cap);
+            let score = -self.quiesce(&child, -beta, -alpha);
+            if score >= beta {
+                return score;
+            } else if score > alpha {
+                alpha = score;
+            }
         }
+
+        alpha
     }
 
-    alpha
-}
-
-pub fn search(pos: &Position, depth: i32) -> Option<Move> {
-    let mut best = None;
-    let moves = generate_moves_dyn(pos);
-
-    let (mut alpha, beta) = (-INF, INF);
-
-    for &m in moves.iter() {
-        let mut child = *pos;
-        make_move_dyn(&mut child, m);
-        let score = -negamax(&child, depth - 1, -beta, -alpha, 1);
-        if score > alpha {
-            alpha = score;
-            best = Some(m);
+    fn negamax(&mut self, pos: &Position, depth: i32, mut alpha: i32, beta: i32, ply: i32) -> i32 {
+        self.nodes += 1;
+        if depth <= 0 {
+            return self.quiesce(pos, alpha, beta);
         }
+
+        let moves = generate_moves_dyn(pos);
+        if moves.is_empty() {
+            return if pos.in_check() { -MATE + ply } else { 0 };
+        }
+
+        for &m in moves.iter() {
+            let mut child = *pos;
+            make_move_dyn(&mut child, m);
+            let score = -self.negamax(&child, depth - 1, -beta, -alpha, ply + 1);
+            if score >= beta {
+                return score;
+            }
+            if score > alpha {
+                alpha = score
+            }
+        }
+
+        alpha
     }
 
-    best
+    fn search_root(&mut self, pos: &Position, depth: i32) -> Option<(Move, i32)> {
+        let mut ret = None;
+        let moves = generate_moves_dyn(pos);
+
+        let (mut alpha, beta) = (-INF, INF);
+
+        for &m in moves.iter() {
+            let mut child = *pos;
+            make_move_dyn(&mut child, m);
+            let score = -self.negamax(&child, depth - 1, -beta, -alpha, 1);
+            if score > alpha {
+                alpha = score;
+                ret = Some((m, score));
+            }
+        }
+        ret
+    }
+
+    pub fn search(&mut self, pos: &Position, max_depth: i32) -> Option<Move> {
+        let mut best = None;
+        for depth in 1..=max_depth.max(1) {
+            if let Some((m, s)) = self.search_root(pos, depth) {
+                best = Some(m);
+                let nodes = self.nodes;
+                let mv_str: MoveName = move_to_string(m);
+                let _ = writeln!(self.host, "info depth {depth} score cp {s} nodes {nodes} pv {mv_str}");
+            }
+        }
+        best
+    }
 }

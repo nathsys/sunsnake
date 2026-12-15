@@ -1,28 +1,7 @@
-use std::fmt;
-use sunsnake::{Host, uci::process};
+mod common;
+use common::Mock;
+use sunsnake::uci::process;
 use sunsnake_core::*;
-
-#[derive(Default)]
-struct Mock {
-    out: String,
-}
-
-impl fmt::Write for Mock {
-    fn write_str(&mut self, s: &str) -> fmt::Result {
-        self.out.push_str(s);
-        Ok(())
-    }
-}
-
-impl Host for Mock {
-    fn read_line(&mut self, _: &mut [u8]) -> Option<usize> {
-        None
-    }
-
-    fn now_ms(&self) -> u32 {
-        0
-    }
-}
 
 fn send(lines: &[&str], pos: &mut Position) -> String {
     let mut host = Mock::default();
@@ -137,7 +116,7 @@ fn en_passant() {
 fn go_returns_legal_move() {
     let mut pos = Position::default();
     let out = send(&["position startpos moves e2e4", "go"], &mut pos);
-    let mv = out.strip_prefix("bestmove ").expect("reply should start with bestmove").trim_end();
+    let mv = out.lines().find_map(|l| l.strip_prefix("bestmove ")).expect("no bestmove line");
     assert!(parse_move(&pos, mv).is_some(), "{mv} is not legal");
 }
 

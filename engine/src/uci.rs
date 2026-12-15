@@ -1,5 +1,5 @@
 use crate::Host;
-use crate::search::search;
+use crate::search::Search;
 use sunsnake_core::{Move, Position, make_move_dyn, move_to_string, parse_move};
 
 pub fn apply_moves(args: &str, pos: &mut Position) {
@@ -17,8 +17,17 @@ fn process_position_cmd(args: &str, pos: &mut Position) -> Option<()> {
     Some(())
 }
 
-fn go(pos: &Position) -> Option<Move> {
-    search(pos, 4)
+fn go<H: Host>(host: &mut H, pos: &Position, args: &str) -> Option<Move> {
+    let mut depth = 5;
+    let mut words = args.split_ascii_whitespace();
+    while let Some(w) = words.next() {
+        if w == "depth" {
+            if let Some(d) = words.next().and_then(|s| s.parse().ok()) {
+                depth = d;
+            }
+        }
+    }
+    Search::new(host).search(pos, depth)
 }
 
 pub fn process<H: Host>(line: &str, host: &mut H, pos: &mut Position) -> bool {
@@ -34,7 +43,7 @@ pub fn process<H: Host>(line: &str, host: &mut H, pos: &mut Position) -> bool {
             process_position_cmd(rest, pos);
         }
         "go" => {
-            let ok = match go(pos) {
+            let ok = match go(host, pos, rest) {
                 Some(m) => writeln!(host, "bestmove {}", move_to_string(m)),
                 None => writeln!(host, "bestmove 0000"),
             };

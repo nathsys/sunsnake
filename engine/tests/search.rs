@@ -1,10 +1,13 @@
-use sunsnake::search::search;
+mod common;
+use common::Mock;
+use sunsnake::search::Search;
+
 use sunsnake_core::*;
 
 /// Best move in UCI notation at a fixed depth, or "0000" when there is none.
 fn best(fen: &str, depth: i32) -> String {
     let pos = Position::from_fen(fen).expect("test FEN should be valid");
-    search(&pos, depth).map_or("0000".into(), |m| move_to_string(m).to_string())
+    Search::new(&mut Mock::default()).search(&pos, depth).map_or("0000".into(), |m| move_to_string(m).to_string())
 }
 
 #[test]
