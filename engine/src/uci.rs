@@ -1,5 +1,6 @@
 use crate::Host;
-use sunsnake_core::{Move, Position, generate_moves_dyn, make_move_dyn, move_to_string, parse_move};
+use crate::search::search;
+use sunsnake_core::{Move, Position, make_move_dyn, move_to_string, parse_move};
 
 pub fn apply_moves(args: &str, pos: &mut Position) {
     for m in args.split_ascii_whitespace() {
@@ -17,7 +18,7 @@ fn process_position_cmd(args: &str, pos: &mut Position) -> Option<()> {
 }
 
 fn go(pos: &Position) -> Option<Move> {
-    generate_moves_dyn(pos).first().copied()
+    search(pos, 4)
 }
 
 pub fn process<H: Host>(line: &str, host: &mut H, pos: &mut Position) -> bool {
