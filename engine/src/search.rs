@@ -18,6 +18,7 @@ impl<'a, H: Host> Search<'a, H> {
         Self { host, start: 0, budget: 0, nodes: 0, stopped: false }
     }
 
+    /// Evaluate captures until none are left.
     fn quiesce(&mut self, pos: &Position, mut alpha: i32, beta: i32) -> i32 {
         self.nodes += 1;
         let stand_pat = evaluate(pos);
@@ -40,6 +41,7 @@ impl<'a, H: Host> Search<'a, H> {
         alpha
     }
 
+    /// Negamax with alpha beta pruning.
     fn negamax(&mut self, pos: &Position, depth: i32, mut alpha: i32, beta: i32, ply: i32) -> i32 {
         self.nodes += 1;
         if depth <= 0 {
@@ -66,6 +68,7 @@ impl<'a, H: Host> Search<'a, H> {
         alpha
     }
 
+    /// Internal search function, returns best move and its score.
     fn search_root(&mut self, pos: &Position, depth: i32) -> Option<(Move, i32)> {
         let mut ret = None;
         let moves = generate_moves_dyn(pos);
@@ -84,6 +87,7 @@ impl<'a, H: Host> Search<'a, H> {
         ret
     }
 
+    /// Entry search function, returns best move.
     pub fn search(&mut self, pos: &Position, max_depth: i32) -> Option<Move> {
         let mut best = None;
         for depth in 1..=max_depth.max(1) {

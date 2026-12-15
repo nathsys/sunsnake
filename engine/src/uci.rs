@@ -2,6 +2,8 @@ use crate::Host;
 use crate::search::Search;
 use sunsnake_core::{Move, Position, make_move_dyn, move_to_string, parse_move};
 
+/// Apply the moves that are in the arg string.
+/// If parsing a move fails, it aborts.
 pub fn apply_moves(args: &str, pos: &mut Position) {
     for m in args.split_ascii_whitespace() {
         let Some(m) = parse_move(pos, m) else { return };
@@ -9,6 +11,7 @@ pub fn apply_moves(args: &str, pos: &mut Position) {
     }
 }
 
+/// Process "position ..." commands.
 fn process_position_cmd(args: &str, pos: &mut Position) -> Option<()> {
     let (setup, moves) = args.split_once("moves").unwrap_or((args, ""));
     let setup = setup.trim();
@@ -17,6 +20,7 @@ fn process_position_cmd(args: &str, pos: &mut Position) -> Option<()> {
     Some(())
 }
 
+/// Perform a search.
 fn go<H: Host>(host: &mut H, pos: &Position, args: &str) -> Option<Move> {
     let mut depth = 5;
     let mut words = args.split_ascii_whitespace();
@@ -30,6 +34,7 @@ fn go<H: Host>(host: &mut H, pos: &Position, args: &str) -> Option<Move> {
     Search::new(host).search(pos, depth)
 }
 
+/// Process an input line.
 pub fn process<H: Host>(line: &str, host: &mut H, pos: &mut Position) -> bool {
     let line = line.trim();
     let (cmd, rest) = line.split_once(' ').unwrap_or((line, ""));
@@ -54,6 +59,7 @@ pub fn process<H: Host>(line: &str, host: &mut H, pos: &mut Position) -> bool {
     true
 }
 
+/// Loop that processes input lines.
 pub fn run<H: Host>(host: &mut H) {
     let mut buf = [0u8; 2048];
     let mut pos = Position::default();
