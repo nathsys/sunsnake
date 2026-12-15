@@ -1,4 +1,5 @@
 #![no_std]
+pub mod eval;
 pub mod uci;
 
 pub trait Host: core::fmt::Write {
