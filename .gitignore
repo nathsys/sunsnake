@@ -1,0 +1,11 @@
+/*
+!/.gitignore
+!/.cargo/
+!/Cargo.toml
+!/LICENSE
+!/README.md
+!/rustfmt.toml
+!/core/
+!/engine/
+!/firmware/
+target/

@@ -1,0 +1,9 @@
+[package]
+name = "sunsnake-core"
+description = "Chess board representation and legal move generation for Sunsnake, no_std and allocation-free."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
