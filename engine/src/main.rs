@@ -1,9 +1,8 @@
 use std::fmt;
-use std::fmt::Write;
 use std::io::{self, BufRead, Write as _};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Instant;
-use sunsnake::Host;
+use sunsnake::{Host, uci};
 
 struct Desktop {
     rx: Receiver<String>,
@@ -20,7 +19,7 @@ impl fmt::Write for Desktop {
 impl Host for Desktop {
     fn read_line(&mut self, buf: &mut [u8]) -> Option<usize> {
         let line = self.rx.try_recv().ok()?;
-        let n = line.len().min(buf.iter().len());
+        let n = line.len().min(buf.len());
         buf[..n].copy_from_slice(&line.as_bytes()[..n]);
         Some(n)
     }
@@ -40,16 +39,5 @@ fn main() {
             }
         }
     });
-    let mut host = Desktop { rx, start: Instant::now() };
-
-    let mut buf = [0u8; 2048];
-    loop {
-        if let Some(n) = host.read_line(&mut buf) {
-            let line = core::str::from_utf8(&buf[..n]).unwrap_or("");
-            match line {
-                "quit" => break,
-                _ => writeln!(host, "echo: {line}").unwrap(),
-            }
-        }
-    }
+    uci::run(&mut Desktop { rx, start: Instant::now() });
 }

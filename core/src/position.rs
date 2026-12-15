@@ -45,6 +45,10 @@ impl Default for Position {
 }
 
 impl Position {
+    pub fn reset(&mut self) {
+        *self = Self::from_fen(START_FEN).unwrap();
+    }
+
     /// Builds up the position from FEN string.
     pub fn from_fen(fen: &str) -> Option<Self> {
         let (mut f, mut s) = (fen.split_whitespace(), 64usize);

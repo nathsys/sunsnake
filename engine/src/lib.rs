@@ -1,4 +1,6 @@
 #![no_std]
+pub mod uci;
+
 pub trait Host: core::fmt::Write {
     fn read_line(&mut self, buf: &mut [u8]) -> Option<usize>;
     fn now_ms(&self) -> u32;
