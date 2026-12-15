@@ -184,6 +184,11 @@ pub fn generate_captures<P: Side>(p: &Position) -> MoveList {
     list
 }
 
+#[inline(always)]
+pub fn generate_captures_dyn(p: &Position) -> MoveList {
+    if p.player == Player::White { generate_captures::<White>(p) } else { generate_captures::<Black>(p) }
+}
+
 /// Returns the amount of possible moves in the current position.
 #[inline(always)]
 pub fn count_moves<P: Side>(p: &Position) -> usize {

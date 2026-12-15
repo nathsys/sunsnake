@@ -30,6 +30,12 @@ fn avoids_defended_pawn() {
 }
 
 #[test]
+fn sees_recapture_beyond_horizon() {
+    // At depth 1, plain search thinks Qxd5 wins a pawn; quiescence sees cxd5.
+    assert_ne!(best("4k3/8/2p5/3p4/8/8/8/3QK3 w - - 0 1", 1), "d1d5");
+}
+
+#[test]
 fn no_legal_moves() {
     // checkmate.
     assert_eq!(best("R5k1/5ppp/8/8/8/8/8/6K1 b - - 0 1", 3), "0000");
