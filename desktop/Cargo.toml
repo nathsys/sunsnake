@@ -1,0 +1,16 @@
+[package]
+name = "sunsnake-desktop"
+description = "Desktop host for the Sunsnake engine: UCI over stdin/stdout."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sunsnake = { path = "../engine" }
+
+[[bin]]
+name = "sunsnake"
+path = "src/main.rs"

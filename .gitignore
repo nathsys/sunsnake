@@ -7,5 +7,6 @@
 !/rustfmt.toml
 !/core/
 !/engine/
+!/desktop/
 !/firmware/
 target/
