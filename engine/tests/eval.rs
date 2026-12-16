@@ -1,35 +1,101 @@
 use sunsnake::eval::evaluate;
-use sunsnake_core::Position;
+use sunsnake_core::{Position, START_FEN};
+
+const KIWIPETE: &str = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
 
 fn eval(fen: &str) -> i32 {
     evaluate(&Position::from_fen(fen).unwrap())
 }
 
+/// Same position with the colours swapped.
+fn flip(fen: &str) -> String {
+    let f: Vec<&str> = fen.split_whitespace().collect();
+    let swap = |s: &str| {
+        s.chars()
+            .map(|c| if c.is_ascii_uppercase() { c.to_ascii_lowercase() } else { c.to_ascii_uppercase() })
+            .collect::<String>()
+    };
+    let board = f[0].split('/').rev().map(swap).collect::<Vec<_>>().join("/");
+    let side = if f[1] == "w" { "b" } else { "w" };
+    let castling = if f[2] == "-" { "-".to_string() } else { swap(f[2]) };
+    let ep = match f[3].as_bytes() {
+        [file, b'3'] => format!("{}6", *file as char),
+        [file, b'6'] => format!("{}3", *file as char),
+        _ => "-".to_string(),
+    };
+    format!("{board} {side} {castling} {ep} {}", f[4..].join(" "))
+}
+
+/// Same position with the other side to move.
+fn other_side(fen: &str) -> String {
+    let f: Vec<&str> = fen.split_whitespace().collect();
+    format!("{} {} {} - {}", f[0], if f[1] == "w" { "b" } else { "w" }, f[2], f[4..].join(" "))
+}
+
+const POSITIONS: [&str; 5] = [
+    START_FEN,
+    KIWIPETE,
+    "4k3/8/8/8/8/8/8/3QK3 w - - 0 1",
+    "4k3/4p3/4n3/8/8/8/8/R3K3 w - - 0 1",
+    "r1bq1rk1/pp2nppp/2n1p3/2ppP3/3P2Q1/P1PB4/2P2PPP/R1B1K1NR w KQ - 0 1",
+];
+
 #[test]
 fn startpos_is_balanced() {
-    assert_eq!(eval(sunsnake_core::START_FEN), 0);
+    assert_eq!(eval(START_FEN), 0);
 }
 
 #[test]
 fn score_is_from_side_to_move() {
-    assert_eq!(eval("4k3/8/8/8/8/8/8/3QK3 w - - 0 1"), 900);
-    assert_eq!(eval("4k3/8/8/8/8/8/8/3QK3 b - - 0 1"), -900);
-}
-
-#[test]
-fn mirrored_position_scores_the_same() {
-    assert_eq!(eval("4k3/8/8/8/8/8/8/3QK3 w - - 0 1"), eval("3qk3/8/8/8/8/8/8/4K3 b - - 0 1"));
-}
-
-#[test]
-fn each_piece_value() {
-    for (piece, value) in [('P', 100), ('N', 320), ('B', 330), ('R', 500), ('Q', 900)] {
-        let fen = format!("4k3/8/8/8/8/8/3{piece}4/4K3 w - - 0 1");
-        assert_eq!(eval(&fen), value, "extra {piece}");
+    for fen in POSITIONS {
+        assert_eq!(eval(fen), -eval(&other_side(fen)), "{fen}");
     }
 }
 
 #[test]
-fn mixed_material() {
-    assert_eq!(eval("4k3/4p3/4n3/8/8/8/8/R3K3 w - - 0 1"), 80);
+fn colour_flip_scores_the_same() {
+    for fen in POSITIONS {
+        assert_eq!(eval(fen), eval(&flip(fen)), "{fen}");
+    }
+}
+
+#[test]
+fn extra_queen_is_clearly_winning() {
+    let score = eval("4k3/8/8/8/8/8/8/3QK3 w - - 0 1");
+    assert!((800..1100).contains(&score), "got {score}");
+}
+
+#[test]
+fn piece_values_are_ordered() {
+    let extra = |piece: char| eval(&format!("4k3/8/8/8/8/8/3{piece}4/4K3 w - - 0 1"));
+    let (p, n, b, r, q) = (extra('P'), extra('N'), extra('B'), extra('R'), extra('Q'));
+    assert!(0 < p && p < n && p < b, "pawn {p}, knight {n}, bishop {b}");
+    assert!(n < r && b < r && r < q, "knight {n}, bishop {b}, rook {r}, queen {q}");
+}
+
+#[test]
+fn rook_beats_knight_and_pawn() {
+    assert!(eval("4k3/4p3/4n3/8/8/8/8/R3K3 w - - 0 1") > 0);
+}
+
+#[test]
+fn knight_prefers_the_centre() {
+    assert!(eval("4k3/8/8/8/3N4/8/8/4K3 w - - 0 1") > eval("4k3/8/8/8/8/8/8/N3K3 w - - 0 1"));
+}
+
+#[test]
+fn passed_pawn_gains_value_as_it_advances() {
+    assert!(eval("k7/4P3/8/8/8/8/8/K7 w - - 0 1") > eval("k7/8/8/8/8/8/4P3/K7 w - - 0 1"));
+}
+
+#[test]
+fn endgame_king_prefers_the_centre() {
+    assert!(eval("k7/8/8/8/3K4/8/8/7R w - - 0 1") > eval("k7/8/8/8/8/8/8/K6R w - - 0 1"));
+}
+
+#[test]
+fn flip_helper_is_its_own_inverse() {
+    for fen in POSITIONS {
+        assert_eq!(flip(&flip(fen)), fen);
+    }
 }

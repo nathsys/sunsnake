@@ -1,6 +1,7 @@
 #![no_std]
 pub mod eval;
 pub mod history;
+pub mod pst;
 pub mod search;
 pub mod uci;
 
