@@ -12,6 +12,18 @@ pub struct MoveList {
     len: usize,
 }
 
+impl MoveList {
+    /// If move is some, move it to the front of the list.
+    pub fn move_to_front(&mut self, t: Option<Move>) -> &mut Self {
+        if let Some(t) = t
+            && let Some(i) = self.iter().position(|&m| m == t)
+        {
+            self[..=i].rotate_right(1);
+        }
+        self
+    }
+}
+
 impl Deref for MoveList {
     type Target = [Move];
     fn deref(&self) -> &[Move] {

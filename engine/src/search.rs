@@ -124,13 +124,12 @@ impl<'a, H: Host> Search<'a, H> {
     }
 
     /// Internal search function, returns best move and its score.
-    fn search_root(&mut self, pos: &Position, depth: i32) -> Option<(Move, i32)> {
+    fn search_root(&mut self, pos: &Position, depth: i32, prev_best: Option<Move>) -> Option<(Move, i32)> {
         let mut ret = None;
-        let moves = generate_moves_dyn(pos);
 
         let (mut alpha, beta) = (-INF, INF);
 
-        for &m in moves.iter() {
+        for &m in sort_movelist(generate_moves_dyn(pos), pos).move_to_front(prev_best).iter() {
             let mut child = *pos;
             make_move_dyn(&mut child, m);
             let score = -self.negamax(&child, depth - 1, -beta, -alpha, 1);
@@ -147,7 +146,7 @@ impl<'a, H: Host> Search<'a, H> {
         self.start = self.host.now_ms();
         let mut best = None;
         for depth in 1..=(max_depth.unwrap_or(64).max(1) as i32) {
-            if let Some((m, s)) = self.search_root(pos, depth) {
+            if let Some((m, s)) = self.search_root(pos, depth, best) {
                 if self.stopped {
                     break;
                 }
