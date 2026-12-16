@@ -1,5 +1,6 @@
 use crate::Host;
 use crate::eval::evaluate;
+use core::cmp::Reverse;
 use sunsnake_core::*;
 
 pub const INF: i32 = 32_000;
@@ -13,6 +14,22 @@ pub struct Search<'a, H: Host> {
     stopped: bool,
     quit: bool,
     one_depth_done: bool,
+}
+
+/// Scores a move, used to sort a move list on which moves are more likely to be good moves.
+#[inline(always)]
+fn move_score(pos: &Position, m: Move) -> i32 {
+    let (from, to, flag) = decode(m);
+    if flag & CAPTURE == 0 {
+        return if flag & PROMOTION == 0 { 0 } else { (1000 + flag - PROMOTION) as i32 };
+    }
+    let to_piece = if flag == EP_CAPTURE { PAWN } else { pos.piece_on(to) };
+    (1000 + to_piece * 8 - pos.piece_on(from)) as i32
+}
+
+fn sort_movelist(mut moves: MoveList, pos: &Position) -> MoveList {
+    moves.sort_unstable_by_key(|&m| Reverse(move_score(pos, m)));
+    moves
 }
 
 impl<'a, H: Host> Search<'a, H> {
@@ -62,7 +79,7 @@ impl<'a, H: Host> Search<'a, H> {
         } else if stand_pat > alpha {
             alpha = stand_pat;
         }
-        for &cap in generate_captures_dyn(pos).iter() {
+        for &cap in sort_movelist(generate_captures_dyn(pos), pos).iter() {
             let mut child = *pos;
             make_move_dyn(&mut child, cap);
             let score = -self.quiesce(&child, -beta, -alpha);
@@ -91,8 +108,7 @@ impl<'a, H: Host> Search<'a, H> {
         if moves.is_empty() {
             return if pos.in_check() { -MATE + ply } else { 0 };
         }
-
-        for &m in moves.iter() {
+        for &m in sort_movelist(moves, pos).iter() {
             let mut child = *pos;
             make_move_dyn(&mut child, m);
             let score = -self.negamax(&child, depth - 1, -beta, -alpha, ply + 1);
