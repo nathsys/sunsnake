@@ -36,6 +36,7 @@ pub struct Position {
     pub data: u8,
     pub player: Player,
     pub hash: Hash,
+    pub halfmove: u8,
 }
 
 impl Default for Position {
@@ -52,7 +53,8 @@ impl Position {
     /// Builds up the position from FEN string.
     pub fn from_fen(fen: &str) -> Option<Self> {
         let (mut f, mut s) = (fen.split_whitespace(), 64usize);
-        let mut p = Position { pieces: [0; 6], color: [0; 2], occ: 0, data: 0, player: Player::White, hash: 0 };
+        let mut p =
+            Position { pieces: [0; 6], color: [0; 2], occ: 0, data: 0, player: Player::White, hash: 0, halfmove: 0 };
         for c in f.next()?.chars().filter(|&c| c != '/') {
             s = s.checked_sub(c.to_digit(9).unwrap_or(1) as usize)?;
             if !c.is_ascii_digit() {
@@ -67,6 +69,7 @@ impl Position {
         p.data = f.next()?.bytes().fold(0, |c, x| c | b"KQkq".iter().position(|&y| y == x).map_or(0, |i| 1 << i));
         let ep = f.next()?.bytes().next().filter(|x| (b'a'..=b'h').contains(x)).map_or(0, |x| b'h' - x + 1);
         p.data |= ep << EP_SHIFT;
+        p.halfmove = (f.next().and_then(|v| v.parse().ok()).unwrap_or(0) as u32).min(255) as u8;
         let us = p.player as usize;
         let capturers = |t: Square| [pawn_attacks::<Black>(1 << t), pawn_attacks::<White>(1 << t)][us];
         if !p.ep_square().is_some_and(|t| capturers(t) & p.pieces_of(us)[PAWN] != 0) {
@@ -152,6 +155,7 @@ pub fn make_move<P: Side>(p: &mut Position, m: Move) {
     let (from, to, flag) = decode(m);
     let captured_on = if flag == EP_CAPTURE { (to as isize - P::UP) as Square } else { to };
     let (moved, captured) = (p.piece_on(from), p.piece_on(captured_on));
+    p.halfmove = if moved == PAWN || captured != NONE { 0 } else { p.halfmove.saturating_add(1) };
     let placed = if flag & PROMOTION != 0 { KNIGHT + (flag & 3) as usize } else { moved };
     p.hash ^= p.toggle(P::C, moved, from) ^ p.toggle(P::C, placed, to) ^ data_key(p.data) ^ BLACK_KEY;
     if captured != NONE {
