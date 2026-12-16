@@ -150,7 +150,7 @@ fn go_movetime_returns_legal_move() {
     assert!(parse_move(&game.pos, mv).is_some(), "{mv} is not legal");
 }
 
-/// `position` with a shuffle that returns to the start: the history must flag the current position.
+/// Position moves fill the history.
 #[test]
 fn position_moves_fill_history() {
     let mut game = Game::default();
@@ -158,8 +158,7 @@ fn position_moves_fill_history() {
     assert!(game.history.is_repetition(game.pos.hash, game.pos.halfmove));
 }
 
-/// GUIs resend the full game with every `position`; stale hashes from the previous command must not leak in.
-/// Here the FEN is the start position with halfmove 10, so a leftover history would look like a repetition.
+/// A new position clears the history.
 #[test]
 fn new_position_command_clears_history() {
     let mut game = Game::default();
@@ -177,17 +176,16 @@ fn new_position_command_clears_history() {
 fn ucinewgame_clears_history() {
     let mut game = Game::default();
     send(&["position startpos moves g1f3 g8f6 f3g1 f6g8", "ucinewgame"], &mut game);
-    game.pos.halfmove = 10; // make any leftover entries visible to is_repetition
+    game.pos.halfmove = 10;
     assert!(!game.history.is_repetition(game.pos.hash, game.pos.halfmove));
 }
 
-/// A long game must not fill the fixed-size history: entries before an irreversible move are useless and
-/// should be dropped, so repetitions after it are still detected.
+/// Long games do not fill the history.
 #[test]
 fn long_game_still_detects_repetition_after_pawn_move() {
     let mut moves = String::from("position startpos moves");
     for _ in 0..70 {
-        moves.push_str(" g1f3 g8f6 f3g1 f6g8"); // 280 plies, more than the history holds
+        moves.push_str(" g1f3 g8f6 f3g1 f6g8");
     }
     moves.push_str(" e2e4 e7e5 g1f3 g8f6 f3g1 f6g8");
     let mut game = Game::default();

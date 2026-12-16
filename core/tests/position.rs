@@ -4,7 +4,7 @@ fn fen(s: &str) -> Position {
     Position::from_fen(s).expect("test FEN should be valid")
 }
 
-/// Plays UCI moves on `p` and returns the halfmove clock after each one.
+/// Halfmove clock after each move.
 fn clocks(p: &mut Position, moves: &[&str]) -> Vec<u8> {
     moves
         .iter()
@@ -42,10 +42,8 @@ fn quiet_piece_moves_increment_pawn_moves_reset() {
 
 #[test]
 fn captures_reset_clock() {
-    // 1. e4 d5 2. Nc3 Nf6 3. exd5
     let mut p = Position::default();
     assert_eq!(clocks(&mut p, &["e2e4", "d7d5", "b1c3", "g8f6", "e4d5"]), [0, 0, 1, 2, 0]);
-    // A piece capturing a piece also resets: Nxd5
     assert_eq!(clocks(&mut p, &["f6d5", "c3d5"]), [0, 0]);
 }
 
@@ -73,7 +71,6 @@ fn clock_is_not_part_of_the_hash() {
     let b = fen("4k3/8/8/8/8/8/8/4K2R w - - 42 1");
     assert_eq!(a.hash, b.hash, "same position with different clocks must hash the same");
 
-    // Shuffle knights back and forth: same position, same hash, larger clock.
     let mut p = Position::default();
     let start = p.hash;
     clocks(&mut p, &["g1f3", "g8f6", "f3g1", "f6g8"]);

@@ -2,7 +2,7 @@ use crate::search::Search;
 use crate::{Host, history::History};
 use sunsnake_core::{Move, Position, make_move_dyn, move_to_string, parse_move};
 
-/// Game state that persists between UCI commands: the current position and the positions before it.
+/// Position and history of the game.
 #[derive(Default)]
 pub struct Game {
     pub pos: Position,
@@ -41,7 +41,7 @@ fn process_position_cmd(args: &str, game: &mut Game) -> Option<()> {
 
 /// Perform a search.
 /// Returns a move (if successful) and a quit flag (true if a quit was requested).
-fn go<H: Host>(host: &mut H, game: &Game, args: &str) -> (Option<Move>, bool) {
+fn go<H: Host>(host: &mut H, game: &mut Game, args: &str) -> (Option<Move>, bool) {
     let (mut depth, mut movetime, mut time, mut inc) = (None, None, [None; 2], [0; 2]);
     let mut words = args.split_ascii_whitespace();
     // Parse as i64 so negative times (GUIs send them when flagging) clamp to 0 instead of failing.
@@ -63,7 +63,7 @@ fn go<H: Host>(host: &mut H, game: &Game, args: &str) -> (Option<Move>, bool) {
 
     let me = game.pos.player as usize;
     let budget = movetime.or(time[me].map(|t| t / 30 + inc[me] / 2)).map(|b| b.max(5));
-    Search::new(host, budget).search(&game.pos, depth)
+    Search::new(host, &mut game.history, budget).search(&game.pos, depth)
 }
 
 /// Process an input line.

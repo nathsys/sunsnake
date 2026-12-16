@@ -1,5 +1,6 @@
 use crate::Host;
 use crate::eval::evaluate;
+use crate::history::History;
 use core::cmp::Reverse;
 use sunsnake_core::*;
 
@@ -8,6 +9,8 @@ pub const MATE: i32 = 30_000;
 
 pub struct Search<'a, H: Host> {
     host: &'a mut H,
+    /// Hashes of earlier positions.
+    history: &'a mut History,
     start: u32,
     budget: u32,
     nodes: u64,
@@ -33,9 +36,10 @@ fn sort_movelist(mut moves: MoveList, pos: &Position) -> MoveList {
 }
 
 impl<'a, H: Host> Search<'a, H> {
-    pub fn new(host: &'a mut H, budget: Option<u32>) -> Self {
+    pub fn new(host: &'a mut H, history: &'a mut History, budget: Option<u32>) -> Self {
         Self {
             host,
+            history,
             start: 0,
             budget: budget.unwrap_or(u32::MAX),
             nodes: 0,
@@ -82,7 +86,9 @@ impl<'a, H: Host> Search<'a, H> {
         for &cap in sort_movelist(generate_captures_dyn(pos), pos).iter() {
             let mut child = *pos;
             make_move_dyn(&mut child, cap);
+            self.history.push(pos.hash);
             let score = -self.quiesce(&child, -beta, -alpha);
+            self.history.pop();
             if score >= beta {
                 return score;
             } else if score > alpha {
@@ -100,6 +106,10 @@ impl<'a, H: Host> Search<'a, H> {
             return 0;
         }
 
+        if pos.halfmove >= 100 || self.history.is_repetition(pos.hash, pos.halfmove) {
+            return 0;
+        }
+
         if depth <= 0 {
             return self.quiesce(pos, alpha, beta);
         }
@@ -111,7 +121,9 @@ impl<'a, H: Host> Search<'a, H> {
         for &m in sort_movelist(moves, pos).iter() {
             let mut child = *pos;
             make_move_dyn(&mut child, m);
+            self.history.push(pos.hash);
             let score = -self.negamax(&child, depth - 1, -beta, -alpha, ply + 1);
+            self.history.pop();
             if score >= beta {
                 return score;
             }
@@ -132,7 +144,9 @@ impl<'a, H: Host> Search<'a, H> {
         for &m in sort_movelist(generate_moves_dyn(pos), pos).move_to_front(prev_best).iter() {
             let mut child = *pos;
             make_move_dyn(&mut child, m);
+            self.history.push(pos.hash);
             let score = -self.negamax(&child, depth - 1, -beta, -alpha, 1);
+            self.history.pop();
             if score > alpha {
                 alpha = score;
                 ret = Some((m, score));

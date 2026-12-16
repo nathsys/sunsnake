@@ -30,6 +30,15 @@ impl History {
         self.len = 0;
     }
 
+    /// Number of stored hashes.
+    pub fn len(&self) -> usize {
+        self.len
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
     /// True if hash occurred an even number of plies ago (>= 4) within the last halfmove plies.
     pub fn is_repetition(&self, hash: Hash, halfmove: u8) -> bool {
         self.hashes[..self.len].iter().rev().take(halfmove as usize).skip(3).step_by(2).any(|&h| h == hash)

@@ -3,8 +3,7 @@ use std::collections::VecDeque;
 use std::fmt;
 use sunsnake::Host;
 
-/// Test host: records output, feeds queued input lines, and has a fake clock
-/// that advances 1 ms every time it is read.
+/// Test host with queued input and a fake clock.
 #[derive(Default)]
 pub struct Mock {
     pub out: String,

@@ -30,7 +30,7 @@ fn move_to_front_ignores_none_and_missing_moves() {
     list.move_to_front(None);
     assert_eq!(&list[..], &before[..], "None leaves the list unchanged");
 
-    let missing = encode(0, 0, QUIET); // h1h1, never legal
+    let missing = encode(0, 0, QUIET);
     assert!(!before.contains(&missing));
     list.move_to_front(Some(missing));
     assert_eq!(&list[..], &before[..], "a move not in the list leaves it unchanged");
