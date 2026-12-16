@@ -11,16 +11,51 @@ pub struct Search<'a, H: Host> {
     budget: u32,
     nodes: u64,
     stopped: bool,
+    quit: bool,
+    one_depth_done: bool,
 }
 
 impl<'a, H: Host> Search<'a, H> {
-    pub fn new(host: &'a mut H) -> Self {
-        Self { host, start: 0, budget: 0, nodes: 0, stopped: false }
+    pub fn new(host: &'a mut H, budget: Option<u32>) -> Self {
+        Self {
+            host,
+            start: 0,
+            budget: budget.unwrap_or(u32::MAX),
+            nodes: 0,
+            stopped: false,
+            quit: false,
+            one_depth_done: false,
+        }
+    }
+
+    fn check_stop(&mut self) -> bool {
+        let mut buf = [0u8; 16];
+        if let Some(n) = self.host.read_line(&mut buf) {
+            match core::str::from_utf8(&buf[..n]).unwrap_or("").trim() {
+                "stop" => self.budget = 0,
+                "quit" => {
+                    self.budget = 0;
+                    self.quit = true;
+                }
+                "isready" => {
+                    let _ = writeln!(self.host, "readyok");
+                }
+                _ => {}
+            }
+        }
+        if !self.one_depth_done {
+            return false;
+        }
+        self.stopped = self.stopped || self.host.now_ms().wrapping_sub(self.start) >= self.budget;
+        self.stopped
     }
 
     /// Evaluate captures until none are left.
     fn quiesce(&mut self, pos: &Position, mut alpha: i32, beta: i32) -> i32 {
         self.nodes += 1;
+        if self.stopped || (self.nodes & 2047 == 0 && self.check_stop()) {
+            return 0;
+        }
         let stand_pat = evaluate(pos);
         if stand_pat >= beta {
             return stand_pat;
@@ -44,6 +79,10 @@ impl<'a, H: Host> Search<'a, H> {
     /// Negamax with alpha beta pruning.
     fn negamax(&mut self, pos: &Position, depth: i32, mut alpha: i32, beta: i32, ply: i32) -> i32 {
         self.nodes += 1;
+        if self.stopped || (self.nodes & 2047 == 0 && self.check_stop()) {
+            return 0;
+        }
+
         if depth <= 0 {
             return self.quiesce(pos, alpha, beta);
         }
@@ -88,16 +127,21 @@ impl<'a, H: Host> Search<'a, H> {
     }
 
     /// Entry search function, returns best move.
-    pub fn search(&mut self, pos: &Position, max_depth: i32) -> Option<Move> {
+    pub fn search(&mut self, pos: &Position, max_depth: Option<u32>) -> (Option<Move>, bool) {
+        self.start = self.host.now_ms();
         let mut best = None;
-        for depth in 1..=max_depth.max(1) {
+        for depth in 1..=(max_depth.unwrap_or(64).max(1) as i32) {
             if let Some((m, s)) = self.search_root(pos, depth) {
+                if self.stopped {
+                    break;
+                }
                 best = Some(m);
                 let nodes = self.nodes;
                 let mv_str: MoveName = move_to_string(m);
                 let _ = writeln!(self.host, "info depth {depth} score cp {s} nodes {nodes} pv {mv_str}");
+                self.one_depth_done = true;
             }
         }
-        best
+        (best, self.quit)
     }
 }

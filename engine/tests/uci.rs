@@ -51,7 +51,7 @@ fn after(cmd: &str) -> Position {
 fn quit_stops_everything_else_continues() {
     let mut pos = Position::default();
     assert!(!process("quit", &mut Mock::default(), &mut pos));
-    for line in ["isready", "", "   ", "bogus", "uci", "position startpos", "go"] {
+    for line in ["isready", "", "   ", "bogus", "uci", "position startpos", "go depth 3"] {
         assert!(process(line, &mut Mock::default(), &mut pos), "{line:?} should not quit");
     }
 }
@@ -115,7 +115,7 @@ fn en_passant() {
 #[test]
 fn go_returns_legal_move() {
     let mut pos = Position::default();
-    let out = send(&["position startpos moves e2e4", "go"], &mut pos);
+    let out = send(&["position startpos moves e2e4", "go depth 3"], &mut pos);
     let mv = out.lines().find_map(|l| l.strip_prefix("bestmove ")).expect("no bestmove line");
     assert!(parse_move(&pos, mv).is_some(), "{mv} is not legal");
 }
@@ -132,4 +132,20 @@ fn go_stalemate() {
     let mut pos = Position::default();
     let out = send(&["position fen 7k/5Q2/6K1/8/8/8/8/8 b - - 0 1", "go"], &mut pos);
     assert_eq!(out, "bestmove 0000\n");
+}
+
+#[test]
+fn quit_during_go_exits() {
+    let mut pos = Position::default();
+    let mut host = Mock::with_input(&["quit"]);
+    assert!(!process("go infinite", &mut host, &mut pos), "quit during search should end the loop");
+    assert!(host.out.contains("bestmove "), "bestmove must still be printed");
+}
+
+#[test]
+fn go_movetime_returns_legal_move() {
+    let mut pos = Position::default();
+    let out = send(&["position startpos moves e2e4", "go movetime 20"], &mut pos);
+    let mv = out.lines().find_map(|l| l.strip_prefix("bestmove ")).expect("no bestmove line");
+    assert!(parse_move(&pos, mv).is_some(), "{mv} is not legal");
 }

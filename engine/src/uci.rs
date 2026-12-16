@@ -21,17 +21,30 @@ fn process_position_cmd(args: &str, pos: &mut Position) -> Option<()> {
 }
 
 /// Perform a search.
-fn go<H: Host>(host: &mut H, pos: &Position, args: &str) -> Option<Move> {
-    let mut depth = 5;
+/// Returns a move (if successful) and a quit flag (true if a quit was requested).
+fn go<H: Host>(host: &mut H, pos: &Position, args: &str) -> (Option<Move>, bool) {
+    let (mut depth, mut movetime, mut time, mut inc) = (None, None, [None; 2], [0; 2]);
     let mut words = args.split_ascii_whitespace();
+    // Parse as i64 so negative times (GUIs send them when flagging) clamp to 0 instead of failing.
+    let num = |w: &mut core::str::SplitAsciiWhitespace| {
+        w.next()?.parse::<i64>().ok().map(|v| v.clamp(0, u32::MAX as i64) as u32)
+    };
+
     while let Some(w) = words.next() {
-        if w == "depth" {
-            if let Some(d) = words.next().and_then(|s| s.parse().ok()) {
-                depth = d;
-            }
+        match w {
+            "depth" => depth = num(&mut words),
+            "movetime" => movetime = num(&mut words),
+            "wtime" => time[0] = num(&mut words),
+            "btime" => time[1] = num(&mut words),
+            "winc" => inc[0] = num(&mut words).unwrap_or(0),
+            "binc" => inc[1] = num(&mut words).unwrap_or(0),
+            _ => {}
         }
     }
-    Search::new(host).search(pos, depth)
+
+    let me = pos.player as usize;
+    let budget = movetime.or(time[me].map(|t| t / 30 + inc[me] / 2)).map(|b| b.max(5));
+    Search::new(host, budget).search(pos, depth)
 }
 
 /// Process an input line.
@@ -48,11 +61,13 @@ pub fn process<H: Host>(line: &str, host: &mut H, pos: &mut Position) -> bool {
             process_position_cmd(rest, pos);
         }
         "go" => {
-            let ok = match go(host, pos, rest) {
+            let (m, quit) = go(host, pos, rest);
+            let ok = match m {
                 Some(m) => writeln!(host, "bestmove {}", move_to_string(m)),
                 None => writeln!(host, "bestmove 0000"),
             };
-            return ok.is_ok();
+            // If quit is true, exit.
+            return ok.is_ok() && !quit;
         }
         _ => {}
     }
