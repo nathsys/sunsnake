@@ -1,28 +1,47 @@
-use crate::Host;
 use crate::search::Search;
+use crate::{Host, history::History};
 use sunsnake_core::{Move, Position, make_move_dyn, move_to_string, parse_move};
+
+/// Game state that persists between UCI commands: the current position and the positions before it.
+#[derive(Default)]
+pub struct Game {
+    pub pos: Position,
+    pub history: History,
+}
+
+impl Game {
+    fn reset(&mut self) {
+        self.pos.reset();
+        self.history.clear();
+    }
+}
 
 /// Apply the moves that are in the arg string.
 /// If parsing a move fails, it aborts.
-pub fn apply_moves(args: &str, pos: &mut Position) {
+fn apply_moves(args: &str, game: &mut Game) {
     for m in args.split_ascii_whitespace() {
-        let Some(m) = parse_move(pos, m) else { return };
-        make_move_dyn(pos, m);
+        let Some(m) = parse_move(&game.pos, m) else { return };
+        game.history.push(game.pos.hash);
+        make_move_dyn(&mut game.pos, m);
+        if game.pos.halfmove == 0 {
+            game.history.clear();
+        }
     }
 }
 
 /// Process "position ..." commands.
-fn process_position_cmd(args: &str, pos: &mut Position) -> Option<()> {
+fn process_position_cmd(args: &str, game: &mut Game) -> Option<()> {
+    game.history.clear();
     let (setup, moves) = args.split_once("moves").unwrap_or((args, ""));
     let setup = setup.trim();
-    *pos = if setup == "startpos" { Position::default() } else { Position::from_fen(setup.strip_prefix("fen")?)? };
-    apply_moves(moves, pos);
+    game.pos = if setup == "startpos" { Position::default() } else { Position::from_fen(setup.strip_prefix("fen")?)? };
+    apply_moves(moves, game);
     Some(())
 }
 
 /// Perform a search.
 /// Returns a move (if successful) and a quit flag (true if a quit was requested).
-fn go<H: Host>(host: &mut H, pos: &Position, args: &str) -> (Option<Move>, bool) {
+fn go<H: Host>(host: &mut H, game: &Game, args: &str) -> (Option<Move>, bool) {
     let (mut depth, mut movetime, mut time, mut inc) = (None, None, [None; 2], [0; 2]);
     let mut words = args.split_ascii_whitespace();
     // Parse as i64 so negative times (GUIs send them when flagging) clamp to 0 instead of failing.
@@ -42,13 +61,13 @@ fn go<H: Host>(host: &mut H, pos: &Position, args: &str) -> (Option<Move>, bool)
         }
     }
 
-    let me = pos.player as usize;
+    let me = game.pos.player as usize;
     let budget = movetime.or(time[me].map(|t| t / 30 + inc[me] / 2)).map(|b| b.max(5));
-    Search::new(host, budget).search(pos, depth)
+    Search::new(host, budget).search(&game.pos, depth)
 }
 
 /// Process an input line.
-pub fn process<H: Host>(line: &str, host: &mut H, pos: &mut Position) -> bool {
+pub fn process<H: Host>(line: &str, host: &mut H, game: &mut Game) -> bool {
     let line = line.trim();
     let (cmd, rest) = line.split_once(' ').unwrap_or((line, ""));
     let mut reply = |s| writeln!(host, "{s}").is_ok();
@@ -56,12 +75,12 @@ pub fn process<H: Host>(line: &str, host: &mut H, pos: &mut Position) -> bool {
         "quit" => return false,
         "uci" => return reply("id name Sunsnake\nid author nathsys\nuciok"),
         "isready" => return reply("readyok"),
-        "ucinewgame" => pos.reset(),
+        "ucinewgame" => game.reset(),
         "position" => {
-            process_position_cmd(rest, pos);
+            process_position_cmd(rest, game);
         }
         "go" => {
-            let (m, quit) = go(host, pos, rest);
+            let (m, quit) = go(host, game, rest);
             let ok = match m {
                 Some(m) => writeln!(host, "bestmove {}", move_to_string(m)),
                 None => writeln!(host, "bestmove 0000"),
@@ -77,11 +96,11 @@ pub fn process<H: Host>(line: &str, host: &mut H, pos: &mut Position) -> bool {
 /// Loop that processes input lines.
 pub fn run<H: Host>(host: &mut H) {
     let mut buf = [0u8; 2048];
-    let mut pos = Position::default();
+    let mut game = Game::default();
     loop {
         let Some(n) = host.read_line(&mut buf) else { continue };
         let line = core::str::from_utf8(&buf[..n]).unwrap_or("");
-        if !process(line, host, &mut pos) {
+        if !process(line, host, &mut game) {
             break;
         }
     }

@@ -1,12 +1,12 @@
 mod common;
 use common::Mock;
-use sunsnake::uci::process;
+use sunsnake::uci::{Game, process};
 use sunsnake_core::*;
 
-fn send(lines: &[&str], pos: &mut Position) -> String {
+fn send(lines: &[&str], game: &mut Game) -> String {
     let mut host = Mock::default();
     for line in lines {
-        process(line, &mut host, pos);
+        process(line, &mut host, game);
     }
     host.out
 }
@@ -17,57 +17,57 @@ fn fen(s: &str) -> Position {
 
 #[test]
 fn handshake() {
-    let mut pos = Position::default();
-    assert_eq!(send(&["uci"], &mut pos), "id name Sunsnake\nid author nathsys\nuciok\n");
-    assert_eq!(send(&["isready"], &mut pos), "readyok\n");
+    let mut game = Game::default();
+    assert_eq!(send(&["uci"], &mut game), "id name Sunsnake\nid author nathsys\nuciok\n");
+    assert_eq!(send(&["isready"], &mut game), "readyok\n");
 }
 
 #[test]
 fn bad_fen_keeps_position() {
-    let mut pos = Position::default();
-    send(&["position startpos moves e2e4"], &mut pos);
-    let before = pos;
-    send(&["position fen garbage"], &mut pos);
-    assert_eq!(pos, before);
+    let mut game = Game::default();
+    send(&["position startpos moves e2e4"], &mut game);
+    let before = game.pos;
+    send(&["position fen garbage"], &mut game);
+    assert_eq!(game.pos, before);
 }
 
 /// Position with 2 moves applied.
 #[test]
 fn startpos_with_moves() {
-    let mut pos = Position::default();
-    send(&["position startpos moves e2e4 e7e5"], &mut pos);
-    assert_eq!(pos, fen("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2"));
+    let mut game = Game::default();
+    send(&["position startpos moves e2e4 e7e5"], &mut game);
+    assert_eq!(game.pos, fen("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq e6 0 2"));
 }
 
 /// Position after sending one `position` command to a fresh board.
 fn after(cmd: &str) -> Position {
-    let mut pos = Position::default();
-    send(&[cmd], &mut pos);
-    pos
+    let mut game = Game::default();
+    send(&[cmd], &mut game);
+    game.pos
 }
 
 /// Only quit should stop the uci loop.
 #[test]
 fn quit_stops_everything_else_continues() {
-    let mut pos = Position::default();
-    assert!(!process("quit", &mut Mock::default(), &mut pos));
+    let mut game = Game::default();
+    assert!(!process("quit", &mut Mock::default(), &mut game));
     for line in ["isready", "", "   ", "bogus", "uci", "position startpos", "go depth 3"] {
-        assert!(process(line, &mut Mock::default(), &mut pos), "{line:?} should not quit");
+        assert!(process(line, &mut Mock::default(), &mut game), "{line:?} should not quit");
     }
 }
 
 #[test]
 fn junk_is_silent() {
-    let mut pos = Position::default();
-    assert_eq!(send(&["", "   ", "bogus", "go_fast"], &mut pos), "");
-    assert_eq!(pos, Position::default());
+    let mut game = Game::default();
+    assert_eq!(send(&["", "   ", "bogus", "go_fast"], &mut game), "");
+    assert_eq!(game.pos, Position::default());
 }
 
 #[test]
 fn startpos_without_moves() {
-    let mut pos = Position::default();
-    send(&["position startpos moves e2e4 e7e5", "position startpos"], &mut pos);
-    assert_eq!(pos, Position::default());
+    let mut game = Game::default();
+    send(&["position startpos moves e2e4 e7e5", "position startpos"], &mut game);
+    assert_eq!(game.pos, Position::default());
 }
 
 #[test]
@@ -114,38 +114,83 @@ fn en_passant() {
 
 #[test]
 fn go_returns_legal_move() {
-    let mut pos = Position::default();
-    let out = send(&["position startpos moves e2e4", "go depth 3"], &mut pos);
+    let mut game = Game::default();
+    let out = send(&["position startpos moves e2e4", "go depth 3"], &mut game);
     let mv = out.lines().find_map(|l| l.strip_prefix("bestmove ")).expect("no bestmove line");
-    assert!(parse_move(&pos, mv).is_some(), "{mv} is not legal");
+    assert!(parse_move(&game.pos, mv).is_some(), "{mv} is not legal");
 }
 
 #[test]
 fn go_checkmate() {
-    let mut pos = Position::default();
-    let out = send(&["position fen 6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1 moves a1a8", "go"], &mut pos);
+    let mut game = Game::default();
+    let out = send(&["position fen 6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1 moves a1a8", "go"], &mut game);
     assert_eq!(out, "bestmove 0000\n");
 }
 
 #[test]
 fn go_stalemate() {
-    let mut pos = Position::default();
-    let out = send(&["position fen 7k/5Q2/6K1/8/8/8/8/8 b - - 0 1", "go"], &mut pos);
+    let mut game = Game::default();
+    let out = send(&["position fen 7k/5Q2/6K1/8/8/8/8/8 b - - 0 1", "go"], &mut game);
     assert_eq!(out, "bestmove 0000\n");
 }
 
 #[test]
 fn quit_during_go_exits() {
-    let mut pos = Position::default();
+    let mut game = Game::default();
     let mut host = Mock::with_input(&["quit"]);
-    assert!(!process("go infinite", &mut host, &mut pos), "quit during search should end the loop");
+    assert!(!process("go infinite", &mut host, &mut game), "quit during search should end the loop");
     assert!(host.out.contains("bestmove "), "bestmove must still be printed");
 }
 
 #[test]
 fn go_movetime_returns_legal_move() {
-    let mut pos = Position::default();
-    let out = send(&["position startpos moves e2e4", "go movetime 20"], &mut pos);
+    let mut game = Game::default();
+    let out = send(&["position startpos moves e2e4", "go movetime 20"], &mut game);
     let mv = out.lines().find_map(|l| l.strip_prefix("bestmove ")).expect("no bestmove line");
-    assert!(parse_move(&pos, mv).is_some(), "{mv} is not legal");
+    assert!(parse_move(&game.pos, mv).is_some(), "{mv} is not legal");
+}
+
+/// `position` with a shuffle that returns to the start: the history must flag the current position.
+#[test]
+fn position_moves_fill_history() {
+    let mut game = Game::default();
+    send(&["position startpos moves g1f3 g8f6 f3g1 f6g8"], &mut game);
+    assert!(game.history.is_repetition(game.pos.hash, game.pos.halfmove));
+}
+
+/// GUIs resend the full game with every `position`; stale hashes from the previous command must not leak in.
+/// Here the FEN is the start position with halfmove 10, so a leftover history would look like a repetition.
+#[test]
+fn new_position_command_clears_history() {
+    let mut game = Game::default();
+    send(
+        &[
+            "position startpos moves g1f3 g8f6 f3g1 f6g8",
+            "position fen rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 10 6",
+        ],
+        &mut game,
+    );
+    assert!(!game.history.is_repetition(game.pos.hash, game.pos.halfmove));
+}
+
+#[test]
+fn ucinewgame_clears_history() {
+    let mut game = Game::default();
+    send(&["position startpos moves g1f3 g8f6 f3g1 f6g8", "ucinewgame"], &mut game);
+    game.pos.halfmove = 10; // make any leftover entries visible to is_repetition
+    assert!(!game.history.is_repetition(game.pos.hash, game.pos.halfmove));
+}
+
+/// A long game must not fill the fixed-size history: entries before an irreversible move are useless and
+/// should be dropped, so repetitions after it are still detected.
+#[test]
+fn long_game_still_detects_repetition_after_pawn_move() {
+    let mut moves = String::from("position startpos moves");
+    for _ in 0..70 {
+        moves.push_str(" g1f3 g8f6 f3g1 f6g8"); // 280 plies, more than the history holds
+    }
+    moves.push_str(" e2e4 e7e5 g1f3 g8f6 f3g1 f6g8");
+    let mut game = Game::default();
+    send(&[&moves], &mut game);
+    assert!(game.history.is_repetition(game.pos.hash, game.pos.halfmove));
 }

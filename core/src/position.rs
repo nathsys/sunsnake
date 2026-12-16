@@ -69,7 +69,7 @@ impl Position {
         p.data = f.next()?.bytes().fold(0, |c, x| c | b"KQkq".iter().position(|&y| y == x).map_or(0, |i| 1 << i));
         let ep = f.next()?.bytes().next().filter(|x| (b'a'..=b'h').contains(x)).map_or(0, |x| b'h' - x + 1);
         p.data |= ep << EP_SHIFT;
-        p.halfmove = (f.next().and_then(|v| v.parse().ok()).unwrap_or(0) as u32).min(255) as u8;
+        p.halfmove = f.next().and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).min(255) as u8;
         let us = p.player as usize;
         let capturers = |t: Square| [pawn_attacks::<Black>(1 << t), pawn_attacks::<White>(1 << t)][us];
         if !p.ep_square().is_some_and(|t| capturers(t) & p.pieces_of(us)[PAWN] != 0) {

@@ -26,7 +26,12 @@ fn halfmove_read_from_fen() {
 fn halfmove_defaults_to_zero_when_missing_or_invalid() {
     assert_eq!(fen("8/8/8/4k3/8/8/8/4K2R w K -").halfmove, 0, "short FEN without clocks");
     assert_eq!(fen("8/8/8/4k3/8/8/8/4K2R w K - x 1").halfmove, 0, "non-numeric clock");
-    assert_eq!(fen("8/8/8/4k3/8/8/8/4K2R w K - 300 1").halfmove, 0, "out of u8 range falls back to 0");
+    assert_eq!(fen("8/8/8/4k3/8/8/8/4K2R w K - -5 1").halfmove, 0, "negative clock");
+}
+
+#[test]
+fn halfmove_above_255_clamps() {
+    assert_eq!(fen("8/8/8/4k3/8/8/8/4K2R w K - 300 1").halfmove, 255);
 }
 
 #[test]
