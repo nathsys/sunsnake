@@ -2,6 +2,7 @@ use std::fmt;
 use std::io::{self, BufRead, Write as _};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Instant;
+use sunsnake::tt::Entry;
 use sunsnake::{Host, uci};
 
 struct Desktop {
@@ -39,5 +40,6 @@ fn main() {
             }
         }
     });
-    uci::run(&mut Desktop { rx, start: Instant::now() });
+    let mut tt = vec![Entry::default(); 1 << 20];
+    uci::run(&mut Desktop { rx, start: Instant::now() }, &mut tt);
 }

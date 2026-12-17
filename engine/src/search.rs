@@ -1,13 +1,14 @@
 use crate::Host;
 use crate::eval::evaluate;
 use crate::history::History;
+use crate::tt::{EXACT, Entry, LOWER, Tt, UPPER};
 use core::cmp::Reverse;
 use sunsnake_core::*;
 
 pub const INF: i32 = 32_000;
 pub const MATE: i32 = 30_000;
 
-pub struct Search<'a, H: Host> {
+pub struct Search<'a, 'b, H: Host> {
     host: &'a mut H,
     /// Hashes of earlier positions.
     history: &'a mut History,
@@ -17,6 +18,7 @@ pub struct Search<'a, H: Host> {
     stopped: bool,
     quit: bool,
     one_depth_done: bool,
+    tt: &'a mut Tt<'b>,
 }
 
 /// Scores a move, used to sort a move list on which moves are more likely to be good moves.
@@ -35,8 +37,8 @@ fn sort_movelist(mut moves: MoveList, pos: &Position) -> MoveList {
     moves
 }
 
-impl<'a, H: Host> Search<'a, H> {
-    pub fn new(host: &'a mut H, history: &'a mut History, budget: Option<u32>) -> Self {
+impl<'a, 'b, H: Host> Search<'a, 'b, H> {
+    pub fn new(host: &'a mut H, history: &'a mut History, tt: &'a mut Tt<'b>, budget: Option<u32>) -> Self {
         Self {
             host,
             history,
@@ -46,7 +48,15 @@ impl<'a, H: Host> Search<'a, H> {
             stopped: false,
             quit: false,
             one_depth_done: false,
+            tt: tt,
         }
+    }
+
+    fn store(&mut self, hash: Hash, mv: Move, score: i32, depth: i32, bound: u8) {
+        if self.stopped || mv == 0 {
+            return;
+        }
+        self.tt.store(hash, Entry::new(mv, score as i16, depth as i8, bound));
     }
 
     fn check_stop(&mut self) -> bool {
@@ -114,24 +124,32 @@ impl<'a, H: Host> Search<'a, H> {
             return self.quiesce(pos, alpha, beta);
         }
 
+        let alpha_orig = alpha;
+        let tt_move = self.tt.probe(pos.hash).map(|e| e.mv);
+
         let moves = generate_moves_dyn(pos);
         if moves.is_empty() {
             return if pos.in_check() { -MATE + ply } else { 0 };
         }
-        for &m in sort_movelist(moves, pos).iter() {
+        let mut best = 0;
+        for &m in sort_movelist(moves, pos).move_to_front(tt_move).iter() {
             let mut child = *pos;
             make_move_dyn(&mut child, m);
             self.history.push(pos.hash);
             let score = -self.negamax(&child, depth - 1, -beta, -alpha, ply + 1);
             self.history.pop();
             if score >= beta {
+                self.store(pos.hash, m, score, depth, LOWER);
                 return score;
             }
             if score > alpha {
-                alpha = score
+                alpha = score;
+                best = m;
             }
         }
 
+        let bound = if alpha > alpha_orig { EXACT } else { UPPER };
+        self.store(pos.hash, best, alpha, depth, bound);
         alpha
     }
 

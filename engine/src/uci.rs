@@ -1,18 +1,21 @@
 use crate::search::Search;
+use crate::tt::{Entry, Tt};
 use crate::{Host, history::History};
 use sunsnake_core::{Move, Position, make_move_dyn, move_to_string, parse_move};
 
 /// Position and history of the game.
 #[derive(Default)]
-pub struct Game {
+pub struct Game<'a> {
     pub pos: Position,
     pub history: History,
+    pub tt: Tt<'a>,
 }
 
-impl Game {
+impl<'a> Game<'a> {
     fn reset(&mut self) {
         self.pos.reset();
         self.history.clear();
+        self.tt.clear();
     }
 }
 
@@ -63,7 +66,7 @@ fn go<H: Host>(host: &mut H, game: &mut Game, args: &str) -> (Option<Move>, bool
 
     let me = game.pos.player as usize;
     let budget = movetime.or(time[me].map(|t| t / 30 + inc[me] / 2)).map(|b| b.max(5));
-    Search::new(host, &mut game.history, budget).search(&game.pos, depth)
+    Search::new(host, &mut game.history, &mut game.tt, budget).search(&game.pos, depth)
 }
 
 /// Process an input line.
@@ -94,9 +97,9 @@ pub fn process<H: Host>(line: &str, host: &mut H, game: &mut Game) -> bool {
 }
 
 /// Loop that processes input lines.
-pub fn run<H: Host>(host: &mut H) {
+pub fn run<H: Host>(host: &mut H, tt: &mut [Entry]) {
     let mut buf = [0u8; 2048];
-    let mut game = Game::default();
+    let mut game = Game { tt: Tt::new(tt), ..Default::default() };
     loop {
         let Some(n) = host.read_line(&mut buf) else { continue };
         let line = core::str::from_utf8(&buf[..n]).unwrap_or("");
