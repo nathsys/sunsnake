@@ -17,12 +17,20 @@ impl fmt::Write for Desktop {
     }
 }
 
+/// Copies a line into the buffer.
+fn copy_line(line: String, buf: &mut [u8]) -> usize {
+    let n = line.len().min(buf.len());
+    buf[..n].copy_from_slice(&line.as_bytes()[..n]);
+    n
+}
+
 impl Host for Desktop {
     fn read_line(&mut self, buf: &mut [u8]) -> Option<usize> {
-        let line = self.rx.try_recv().ok()?;
-        let n = line.len().min(buf.len());
-        buf[..n].copy_from_slice(&line.as_bytes()[..n]);
-        Some(n)
+        Some(copy_line(self.rx.try_recv().ok()?, buf))
+    }
+
+    fn wait_line(&mut self, buf: &mut [u8]) -> Option<usize> {
+        Some(copy_line(self.rx.recv().ok()?, buf))
     }
 
     fn now_ms(&self) -> u32 {

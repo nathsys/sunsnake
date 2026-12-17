@@ -2,7 +2,7 @@ mod common;
 use common::Mock;
 use sunsnake::search::MATE;
 use sunsnake::tt::{Entry, Tt};
-use sunsnake::uci::{Game, process};
+use sunsnake::uci::{Game, MOVE_OVERHEAD, process, run, time_budget};
 use sunsnake_core::*;
 
 fn send(lines: &[&str], game: &mut Game) -> String {
@@ -214,4 +214,38 @@ fn mate_distance_survives_table_reuse() {
     let out = send(&[&format!("{start} moves a1a6 b7a6"), "go depth 6"], &mut game);
     assert_eq!(last_score(&out), MATE - 1);
     assert!(out.contains("bestmove b6b7"));
+}
+
+#[test]
+fn run_exits_when_input_closes() {
+    let mut host = Mock::with_input(&["uci", "isready"]);
+    run(&mut host, &mut []);
+    assert!(host.out.ends_with("readyok\n"));
+}
+
+#[test]
+fn budget_without_time_is_unlimited() {
+    assert_eq!(time_budget(None, None, 0), None);
+}
+
+#[test]
+fn budget_keeps_overhead_for_movetime() {
+    assert_eq!(time_budget(Some(1000), None, 0), Some(1000 - MOVE_OVERHEAD));
+}
+
+#[test]
+fn budget_normal_clock() {
+    assert_eq!(time_budget(None, Some(60_000), 1000), Some(2000 + 500));
+}
+
+#[test]
+fn budget_never_exceeds_remaining_time() {
+    let budget = time_budget(None, Some(500), 2000).unwrap();
+    assert!(budget + MOVE_OVERHEAD < 500, "got {budget}");
+}
+
+#[test]
+fn budget_has_a_minimum() {
+    assert_eq!(time_budget(None, Some(0), 0), Some(5));
+    assert_eq!(time_budget(Some(10), None, 0), Some(5));
 }

@@ -32,6 +32,10 @@ impl Host for Mock {
         Some(n)
     }
 
+    fn wait_line(&mut self, buf: &mut [u8]) -> Option<usize> {
+        self.read_line(buf)
+    }
+
     fn now_ms(&self) -> u32 {
         let t = self.clock.get();
         self.clock.set(t + 1);

@@ -42,6 +42,21 @@ fn process_position_cmd(args: &str, game: &mut Game) -> Option<()> {
     Some(())
 }
 
+/// Time kept back per move for communication delays.
+pub const MOVE_OVERHEAD: u32 = 50;
+
+/// Search time in ms for a move, or None for no limit.
+pub fn time_budget(movetime: Option<u32>, time: Option<u32>, inc: u32) -> Option<u32> {
+    let budget = match movetime {
+        Some(m) => m.saturating_sub(MOVE_OVERHEAD),
+        None => {
+            let t = time?;
+            (t / 30 + inc / 2).min(t.saturating_sub(MOVE_OVERHEAD) / 2)
+        }
+    };
+    Some(budget.max(5))
+}
+
 /// Perform a search.
 /// Returns a move (if successful) and a quit flag (true if a quit was requested).
 fn go<H: Host>(host: &mut H, game: &mut Game, args: &str) -> (Option<Move>, bool) {
@@ -65,7 +80,7 @@ fn go<H: Host>(host: &mut H, game: &mut Game, args: &str) -> (Option<Move>, bool
     }
 
     let me = game.pos.player as usize;
-    let budget = movetime.or(time[me].map(|t| t / 30 + inc[me] / 2)).map(|b| b.max(5));
+    let budget = time_budget(movetime, time[me], inc[me]);
     Search::new(host, &mut game.history, &mut game.tt, budget).search(&game.pos, depth)
 }
 
@@ -100,8 +115,7 @@ pub fn process<H: Host>(line: &str, host: &mut H, game: &mut Game) -> bool {
 pub fn run<H: Host>(host: &mut H, tt: &mut [Entry]) {
     let mut buf = [0u8; 2048];
     let mut game = Game { tt: Tt::new(tt), ..Default::default() };
-    loop {
-        let Some(n) = host.read_line(&mut buf) else { continue };
+    while let Some(n) = host.wait_line(&mut buf) {
         let line = core::str::from_utf8(&buf[..n]).unwrap_or("");
         if !process(line, host, &mut game) {
             break;
