@@ -7,6 +7,29 @@ use sunsnake_core::*;
 
 pub const INF: i32 = 32_000;
 pub const MATE: i32 = 30_000;
+const MAX_PLY: i32 = 256;
+
+/// Mate score relative to this node.
+fn to_tt(score: i32, ply: i32) -> i32 {
+    if score > MATE - MAX_PLY {
+        score + ply
+    } else if score < -(MATE - MAX_PLY) {
+        score - ply
+    } else {
+        score
+    }
+}
+
+/// Mate score relative to the root.
+fn from_tt(score: i32, ply: i32) -> i32 {
+    if score > MATE - MAX_PLY {
+        score - ply
+    } else if score < -(MATE - MAX_PLY) {
+        score + ply
+    } else {
+        score
+    }
+}
 
 pub struct Search<'a, 'b, H: Host> {
     host: &'a mut H,
@@ -48,15 +71,15 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             stopped: false,
             quit: false,
             one_depth_done: false,
-            tt: tt,
+            tt,
         }
     }
 
-    fn store(&mut self, hash: Hash, mv: Move, score: i32, depth: i32, bound: u8) {
+    fn store(&mut self, hash: Hash, mv: Move, score: i32, depth: i32, bound: u8, ply: i32) {
         if self.stopped || mv == 0 {
             return;
         }
-        self.tt.store(hash, Entry::new(mv, score as i16, depth as i8, bound));
+        self.tt.store(hash, Entry::new(mv, to_tt(score, ply) as i16, depth as i8, bound));
     }
 
     fn check_stop(&mut self) -> bool {
@@ -125,21 +148,39 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         }
 
         let alpha_orig = alpha;
-        let tt_move = self.tt.probe(pos.hash).map(|e| e.mv);
+        let entry = self.tt.probe(pos.hash);
+        let tt_move = entry.map(|e| e.mv);
 
-        let moves = generate_moves_dyn(pos);
+        if let Some(e) = entry
+            && e.depth as i32 >= depth
+        {
+            let score = from_tt(e.score as i32, ply);
+            let usable = match e.bound {
+                EXACT => true,
+                LOWER => score >= beta,
+                UPPER => score <= alpha,
+                _ => false,
+            };
+            if usable {
+                return score;
+            }
+        }
+
+        let mut moves = sort_movelist(generate_moves_dyn(pos), pos);
         if moves.is_empty() {
             return if pos.in_check() { -MATE + ply } else { 0 };
         }
-        let mut best = 0;
-        for &m in sort_movelist(moves, pos).move_to_front(tt_move).iter() {
+        moves.move_to_front(tt_move);
+        let mut best = moves[0];
+
+        for &m in moves.iter() {
             let mut child = *pos;
             make_move_dyn(&mut child, m);
             self.history.push(pos.hash);
             let score = -self.negamax(&child, depth - 1, -beta, -alpha, ply + 1);
             self.history.pop();
             if score >= beta {
-                self.store(pos.hash, m, score, depth, LOWER);
+                self.store(pos.hash, m, score, depth, LOWER, ply);
                 return score;
             }
             if score > alpha {
@@ -149,7 +190,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         }
 
         let bound = if alpha > alpha_orig { EXACT } else { UPPER };
-        self.store(pos.hash, best, alpha, depth, bound);
+        self.store(pos.hash, best, alpha, depth, bound, ply);
         alpha
     }
 

@@ -1,5 +1,7 @@
 mod common;
 use common::Mock;
+use sunsnake::search::MATE;
+use sunsnake::tt::{Entry, Tt};
 use sunsnake::uci::{Game, process};
 use sunsnake_core::*;
 
@@ -191,4 +193,25 @@ fn long_game_still_detects_repetition_after_pawn_move() {
     let mut game = Game::default();
     send(&[&moves], &mut game);
     assert!(game.history.is_repetition(game.pos.hash, game.pos.halfmove));
+}
+
+/// Score of the last info line.
+fn last_score(out: &str) -> i32 {
+    out.lines().rev().find_map(|l| l.split("score cp ").nth(1)?.split_whitespace().next()?.parse().ok()).unwrap()
+}
+
+/// Mate distance stays correct when the table is reused on the next move.
+#[test]
+fn mate_distance_survives_table_reuse() {
+    let mut buf = vec![Entry::default(); 1 << 16];
+    let mut game = Game { tt: Tt::new(&mut buf), ..Default::default() };
+    let start = "position fen kbK5/pp6/1P6/8/8/8/8/R7 w - - 0 1";
+
+    let out = send(&[start, "go depth 6"], &mut game);
+    assert_eq!(last_score(&out), MATE - 3);
+    assert!(out.contains("bestmove a1a6"));
+
+    let out = send(&[&format!("{start} moves a1a6 b7a6"), "go depth 6"], &mut game);
+    assert_eq!(last_score(&out), MATE - 1);
+    assert!(out.contains("bestmove b6b7"));
 }
