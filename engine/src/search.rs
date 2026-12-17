@@ -8,6 +8,7 @@ use sunsnake_core::*;
 pub const INF: i32 = 32_000;
 pub const MATE: i32 = 30_000;
 const MAX_PLY: i32 = 256;
+const NULL_R: i32 = 2;
 
 /// Mate score relative to this node.
 fn to_tt(score: i32, ply: i32) -> i32 {
@@ -135,18 +136,19 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
     /// Negamax with alpha beta pruning.
     fn negamax(&mut self, pos: &Position, depth: i32, mut alpha: i32, beta: i32, ply: i32) -> i32 {
         self.nodes += 1;
+
+        // Guards.
         if self.stopped || (self.nodes & 2047 == 0 && self.check_stop()) {
             return 0;
         }
-
         if pos.halfmove >= 100 || self.history.is_repetition(pos.hash, pos.halfmove) {
             return 0;
         }
-
         if depth <= 0 {
             return self.quiesce(pos, alpha, beta);
         }
 
+        // Transposition table pruning.
         let alpha_orig = alpha;
         let entry = self.tt.probe(pos.hash);
         let tt_move = entry.map(|e| e.mv);
@@ -166,6 +168,19 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             }
         }
 
+        // Null-move pruning.
+        let us = pos.player as usize;
+        if depth >= 3 && !pos.in_check() && pos.pieces_of(us)[KNIGHT..=QUEEN].iter().any(|&b| b != 0) {
+            let mut child = *pos;
+            make_null_move(&mut child);
+            child.halfmove = 0;
+            let score = -self.negamax(&child, depth - 1 - NULL_R, -beta, -beta + 1, ply + 1);
+            if score >= beta {
+                return beta;
+            }
+        }
+
+        // Move loop.
         let mut moves = sort_movelist(generate_moves_dyn(pos), pos);
         if moves.is_empty() {
             return if pos.in_check() { -MATE + ply } else { 0 };

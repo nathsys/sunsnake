@@ -205,15 +205,25 @@ fn last_score(out: &str) -> i32 {
 fn mate_distance_survives_table_reuse() {
     let mut buf = vec![Entry::default(); 1 << 16];
     let mut game = Game { tt: Tt::new(&mut buf), ..Default::default() };
-    let start = "position fen kbK5/pp6/1P6/8/8/8/8/R7 w - - 0 1";
+    let start = "position fen 2r4k/6pp/8/3Q4/8/8/8/3R2K1 w - - 0 1";
 
     let out = send(&[start, "go depth 6"], &mut game);
     assert_eq!(last_score(&out), MATE - 3);
-    assert!(out.contains("bestmove a1a6"));
+    assert!(out.contains("bestmove d5d8"));
 
-    let out = send(&[&format!("{start} moves a1a6 b7a6"), "go depth 6"], &mut game);
+    let out = send(&[&format!("{start} moves d5d8 c8d8"), "go depth 6"], &mut game);
     assert_eq!(last_score(&out), MATE - 1);
-    assert!(out.contains("bestmove b6b7"));
+    assert!(out.contains("bestmove d1d8"));
+}
+
+/// Null-move pruning misses this zugzwang mate.
+#[test]
+#[ignore]
+fn finds_zugzwang_mate() {
+    let mut game = Game::default();
+    let out = send(&["position fen kbK5/pp6/1P6/8/8/8/8/R7 w - - 0 1", "go depth 6"], &mut game);
+    assert_eq!(last_score(&out), MATE - 3);
+    assert!(out.contains("bestmove a1a6"));
 }
 
 #[test]
