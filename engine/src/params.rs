@@ -4,7 +4,7 @@ pub const LMR_MIN_DEPTH: i32 = 3;
 pub const LMR_MIN_MOVE: usize = 3;
 
 pub const fn rfp_margin(depth: i32) -> i32 {
-    100 * depth
+    85 * depth
 }
 
 pub const fn null_reduction(depth: i32) -> i32 {
