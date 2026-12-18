@@ -43,21 +43,34 @@ pub struct Search<'a, 'b, H: Host> {
     quit: bool,
     one_depth_done: bool,
     tt: &'a mut Tt<'b>,
+    killers: [[Move; 2]; MAX_PLY as usize],
 }
 
 /// Scores a move, used to sort a move list on which moves are more likely to be good moves.
 #[inline(always)]
-fn move_score(pos: &Position, m: Move) -> i32 {
+fn move_score(pos: &Position, m: Move, killers: Option<&[Move; 2]>) -> i32 {
     let (from, to, flag) = decode(m);
     if flag & CAPTURE == 0 {
-        return if flag & PROMOTION == 0 { 0 } else { (1000 + flag - PROMOTION) as i32 };
+        if flag & PROMOTION != 0 {
+            return (1000 + flag - PROMOTION) as i32;
+        }
+        // Killer moves.
+        if let Some(k) = killers {
+            if m == k[0] {
+                return 900;
+            }
+            if m == k[1] {
+                return 800;
+            }
+        }
+        return 0;
     }
     let to_piece = if flag == EP_CAPTURE { PAWN } else { pos.piece_on(to) };
     (1000 + to_piece * 8 - pos.piece_on(from)) as i32
 }
 
-fn sort_movelist(mut moves: MoveList, pos: &Position) -> MoveList {
-    moves.sort_unstable_by_key(|&m| Reverse(move_score(pos, m)));
+fn sort_movelist(mut moves: MoveList, pos: &Position, killers: Option<&[Move; 2]>) -> MoveList {
+    moves.sort_unstable_by_key(|&m| Reverse(move_score(pos, m, killers)));
     moves
 }
 
@@ -73,6 +86,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             quit: false,
             one_depth_done: false,
             tt,
+            killers: [[0u16; 2]; MAX_PLY as usize],
         }
     }
 
@@ -117,7 +131,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         } else if stand_pat > alpha {
             alpha = stand_pat;
         }
-        for &cap in sort_movelist(generate_captures_dyn(pos), pos).iter() {
+        for &cap in sort_movelist(generate_captures_dyn(pos), pos, None).iter() {
             let mut child = *pos;
             make_move_dyn(&mut child, cap);
             self.history.push(pos.hash);
@@ -181,7 +195,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         }
 
         // Move loop.
-        let mut moves = sort_movelist(generate_moves_dyn(pos), pos);
+        let mut moves = sort_movelist(generate_moves_dyn(pos), pos, Some(&self.killers[ply as usize]));
         if moves.is_empty() {
             return if pos.in_check() { -MATE + ply } else { 0 };
         }
@@ -196,6 +210,10 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             self.history.pop();
             if score >= beta {
                 self.store(pos.hash, m, score, depth, LOWER, ply);
+                if m & CAPTURE == 0 && self.killers[ply as usize][0] != m {
+                    self.killers[ply as usize][1] = self.killers[ply as usize][0];
+                    self.killers[ply as usize][0] = m;
+                }
                 return score;
             }
             if score > alpha {
@@ -215,7 +233,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
 
         let (mut alpha, beta) = (-INF, INF);
 
-        for &m in sort_movelist(generate_moves_dyn(pos), pos).move_to_front(prev_best).iter() {
+        for &m in sort_movelist(generate_moves_dyn(pos), pos, None).move_to_front(prev_best).iter() {
             let mut child = *pos;
             make_move_dyn(&mut child, m);
             self.history.push(pos.hash);
