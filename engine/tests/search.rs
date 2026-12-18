@@ -1,5 +1,5 @@
 mod common;
-use common::Mock;
+use common::{Mock, parse_score};
 use sunsnake::{
     history::History,
     search::Search,
@@ -119,12 +119,7 @@ fn search_game(game: &mut Game, depth: u32) -> (String, i32) {
     let mut host = Mock::default();
     let pos = game.pos;
     let (m, _) = Search::new(&mut host, &mut game.history, &mut game.tt, None).search(&pos, Some(depth));
-    let score = host
-        .out
-        .lines()
-        .rev()
-        .find_map(|l| l.split("score cp ").nth(1)?.split_whitespace().next()?.parse().ok())
-        .expect("no info line with a score");
+    let score = host.out.lines().rev().find_map(parse_score).expect("no info line with a score");
     (m.map_or("0000".into(), |m| move_to_string(m).to_string()), score)
 }
 

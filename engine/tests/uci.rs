@@ -1,5 +1,5 @@
 mod common;
-use common::Mock;
+use common::{Mock, parse_score};
 use sunsnake::search::MATE;
 use sunsnake::tt::{Entry, Tt};
 use sunsnake::uci::{Game, MOVE_OVERHEAD, process, run, time_budget};
@@ -197,7 +197,7 @@ fn long_game_still_detects_repetition_after_pawn_move() {
 
 /// Score of the last info line.
 fn last_score(out: &str) -> i32 {
-    out.lines().rev().find_map(|l| l.split("score cp ").nth(1)?.split_whitespace().next()?.parse().ok()).unwrap()
+    out.lines().rev().find_map(parse_score).unwrap()
 }
 
 /// Mate distance stays correct when the table is reused on the next move.
@@ -258,4 +258,24 @@ fn budget_never_exceeds_remaining_time() {
 fn budget_has_a_minimum() {
     assert_eq!(time_budget(None, Some(0), 0), Some(5));
     assert_eq!(time_budget(Some(10), None, 0), Some(5));
+}
+
+#[test]
+fn reports_mate_in_moves() {
+    let out = send(&["position fen 2r4k/6pp/8/3Q4/8/8/8/3R2K1 w - - 0 1", "go depth 6"], &mut Game::default());
+    assert!(out.contains("score mate 2 "), "{out}");
+}
+
+#[test]
+fn reports_being_mated_as_negative() {
+    let out =
+        send(&["position fen 2r4k/6pp/8/3Q4/8/8/8/3R2K1 w - - 0 1 moves d5d8", "go depth 6"], &mut Game::default());
+    assert!(out.contains("score mate -1 "), "{out}");
+}
+
+#[test]
+fn info_has_time_and_nps() {
+    let out = send(&["position startpos", "go depth 3"], &mut Game::default());
+    let line = out.lines().find(|l| l.starts_with("info depth 3")).unwrap();
+    assert!(line.contains(" time ") && line.contains(" nps "), "{line}");
 }

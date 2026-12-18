@@ -9,6 +9,7 @@ pub const INF: i32 = 32_000;
 pub const MATE: i32 = 30_000;
 const MAX_PLY: i32 = 256;
 const NULL_R: i32 = 2;
+const RFP_MARGIN: i32 = 100;
 
 /// Mate score relative to this node.
 fn to_tt(score: i32, ply: i32) -> i32 {
@@ -18,6 +19,16 @@ fn to_tt(score: i32, ply: i32) -> i32 {
         score - ply
     } else {
         score
+    }
+}
+
+/// UCI score as centipawns or moves to mate.
+fn uci_score(score: i32) -> (&'static str, i32) {
+    if score.abs() > MATE - MAX_PLY {
+        let moves = (MATE - score.abs() + 1) / 2;
+        ("mate", if score > 0 { moves } else { -moves })
+    } else {
+        ("cp", score)
     }
 }
 
@@ -172,6 +183,11 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             }
         }
 
+        // Reverse futility pruning. Only low depth, not in check, non-mate scores.
+        if depth <= 6 && !in_check && beta < MATE - MAX_PLY && evaluate(pos) - RFP_MARGIN * depth >= beta {
+            return beta;
+        }
+
         // Null-move pruning.
         let us = pos.player as usize;
         if depth >= 3 && !in_check && pos.pieces_of(us)[KNIGHT..=QUEEN].iter().any(|&b| b != 0) {
@@ -206,7 +222,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                 score = -self.negamax(&child, depth - 1, -beta, -alpha, ply + 1);
             } else {
                 // PVS & LMR reduction.
-                let reduce = i >= 3 && depth >= 3 && decode(m).2 & CAPTURE == 0 && !pos.in_check() && !child.in_check();
+                let reduce = i >= 3 && depth >= 3 && m & (PROMOTION | CAPTURE) == 0 && !in_check && !child.in_check();
                 let r = if reduce { 1 } else { 0 };
                 score = -self.negamax(&child, depth - 1 - r, -alpha - 1, -alpha, ply + 1);
 
@@ -274,8 +290,14 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                 }
                 best = Some(m);
                 let nodes = self.nodes;
+                let time = self.host.now_ms().wrapping_sub(self.start);
+                let nps = nodes * 1000 / time.max(1) as u64;
+                let (kind, value) = uci_score(s);
                 let mv_str: MoveName = move_to_string(m);
-                let _ = writeln!(self.host, "info depth {depth} score cp {s} nodes {nodes} pv {mv_str}");
+                let _ = writeln!(
+                    self.host,
+                    "info depth {depth} score {kind} {value} nodes {nodes} nps {nps} time {time} pv {mv_str}"
+                );
                 self.one_depth_done = true;
                 if self.host.now_ms().wrapping_sub(self.start) > self.budget / 2 {
                     break;

@@ -42,3 +42,15 @@ impl Host for Mock {
         t
     }
 }
+
+/// Score of an info line, with mates converted back to plies.
+#[allow(dead_code)]
+pub fn parse_score(line: &str) -> Option<i32> {
+    let mut words = line.split_whitespace().skip_while(|&w| w != "score").skip(1);
+    let (kind, value) = (words.next()?, words.next()?.parse::<i32>().ok()?);
+    Some(match kind {
+        "mate" if value > 0 => sunsnake::search::MATE - (2 * value - 1),
+        "mate" => -(sunsnake::search::MATE + 2 * value),
+        _ => value,
+    })
+}
