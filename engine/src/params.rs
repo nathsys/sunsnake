@@ -1,12 +1,14 @@
 // Evaluation params.
-pub const BISHOP_PAIR: [i32; 2] = [30, 50];
-pub const PASSED_MG: [i32; 8] = [0, 5, 10, 20, 35, 60, 100, 0];
-pub const PASSED_EG: [i32; 8] = [0, 10, 20, 40, 70, 120, 200, 0];
-pub const DOUBLED: [i32; 2] = [-10, -20];
-pub const ISOLATED: [i32; 2] = [-10, -15];
-pub const MOBILITY: [[i32; 2]; 4] = [[4, 4], [5, 5], [2, 4], [1, 2]];
+pub const BISHOP_PAIR: [i32; 2] = [20, 44];
+pub const PASSED_MG: [i32; 8] = [0, 5, 0, -8, 5, 7, -4, 0];
+pub const PASSED_EG: [i32; 8] = [0, -10, -1, 22, 36, 41, 24, 0];
+pub const DOUBLED: [i32; 2] = [-3, -28];
+pub const ISOLATED: [i32; 2] = [-10, -5];
+pub const ROOK_OPEN: [i32; 2] = [40, -1];
+pub const ROOK_SEMI_OPEN: [i32; 2] = [6, 19];
+pub const SHIELD: [[i32; 2]; 2] = [[13, -8], [11, -5]];
+pub const MOBILITY: [[i32; 2]; 4] = [[4, 0], [5, 1], [3, 3], [1, 6]];
 pub const MOBILITY_BASE: [i32; 4] = [4, 6, 7, 13];
-pub const TEMPO: i32 = 15;
 
 // Search params.
 pub const RFP_MAX_DEPTH: i32 = 6;

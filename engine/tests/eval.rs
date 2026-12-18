@@ -1,4 +1,4 @@
-use sunsnake::eval::{ADJACENT_FILES, PASSED_MASK, evaluate};
+use sunsnake::eval::{ADJACENT_FILES, PASSED_MASK, SHIELD_MASK, evaluate};
 use sunsnake_core::{FILE_H, Position, START_FEN};
 
 const KIWIPETE: &str = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
@@ -159,4 +159,46 @@ fn doubled_pawns_are_worse_than_connected_pawns() {
 #[test]
 fn isolated_pawn_is_worse_than_supported_pawn() {
     assert!(eval("4k3/8/8/8/8/8/P2P4/4K3 w - - 0 1") < eval("4k3/8/8/8/8/8/2PP4/4K3 w - - 0 1"));
+}
+
+/// Pawns swapped between positions cancel out, so only the file bonus remains.
+#[test]
+fn rook_prefers_open_files() {
+    let open = eval("4k3/8/8/8/8/8/1P6/R3K3 w - - 0 1") - eval("4k3/8/8/8/8/8/P7/R3K3 w - - 0 1");
+    let control = eval("4k3/8/8/8/8/8/1P6/4K2R w - - 0 1") - eval("4k3/8/8/8/8/8/P7/4K2R w - - 0 1");
+    assert!(open - control >= 10, "open file bonus {}", open - control);
+}
+
+#[test]
+fn shield_mask_covers_two_ranks_in_front() {
+    assert_eq!(SHIELD_MASK[0][0][sq("g1")], squares(&["f2", "g2", "h2"]));
+    assert_eq!(SHIELD_MASK[0][1][sq("g1")], squares(&["f3", "g3", "h3"]));
+    assert_eq!(SHIELD_MASK[1][0][sq("b8")], squares(&["a7", "b7", "c7"]));
+    assert_eq!(SHIELD_MASK[1][1][sq("b8")], squares(&["a6", "b6", "c6"]));
+}
+
+#[test]
+fn shield_mask_stops_at_the_board_edge() {
+    assert_eq!(SHIELD_MASK[0][0][sq("e7")], squares(&["d8", "e8", "f8"]));
+    assert_eq!(SHIELD_MASK[0][1][sq("e7")], 0);
+    assert_eq!(SHIELD_MASK[1][1][sq("e2")], 0);
+}
+
+#[test]
+fn shield_masks_mirror_between_colours() {
+    for s in 0..64 {
+        for d in 0..2 {
+            assert_eq!(SHIELD_MASK[1][d][s], SHIELD_MASK[0][d][s ^ 56].swap_bytes(), "square {s}");
+        }
+    }
+}
+
+/// The same pawn push with the king elsewhere cancels the pawn tables, so only the shield remains.
+#[test]
+fn king_prefers_an_intact_pawn_shield() {
+    let shield =
+        eval("rnbq1rk1/5ppp/8/8/8/8/5PPP/RNBQ1RK1 w - - 0 1") - eval("rnbq1rk1/5ppp/8/8/5PPP/8/8/RNBQ1RK1 w - - 0 1");
+    let elsewhere =
+        eval("rnbq1rk1/5ppp/8/8/8/8/5PPP/RKBQR3 w - - 0 1") - eval("rnbq1rk1/5ppp/8/8/5PPP/8/8/RKBQR3 w - - 0 1");
+    assert!(shield - elsewhere >= 10, "shield bonus {}", shield - elsewhere);
 }

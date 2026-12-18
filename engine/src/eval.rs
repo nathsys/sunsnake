@@ -1,10 +1,13 @@
 use crate::{
-    params::{BISHOP_PAIR, DOUBLED, ISOLATED, MOBILITY, MOBILITY_BASE, PASSED_EG, PASSED_MG},
+    params::{
+        BISHOP_PAIR, DOUBLED, ISOLATED, MOBILITY, MOBILITY_BASE, PASSED_EG, PASSED_MG, ROOK_OPEN, ROOK_SEMI_OPEN,
+        SHIELD,
+    },
     pst::{MAX_PHASE, PHASE, PST_EG, PST_MG},
 };
 use sunsnake_core::{
-    BISHOP, BitBoard, Black, FILE_H, KING, KNIGHT, PAWN, Player, Position, QUEEN, ROOK, White, bishop_attacks, bits,
-    knight_attacks, pawn_attacks, rook_attacks,
+    BISHOP, BitBoard, Black, FILE_H, KING, KNIGHT, PAWN, Player, Position, QUEEN, RANK_1, ROOK, White, bishop_attacks,
+    bits, knight_attacks, pawn_attacks, rook_attacks,
 };
 
 /// Neighbouring files per file, with file 0 being the h-file.
@@ -104,6 +107,61 @@ pub fn mobility(pos: &Position, colour: usize) -> [i32; 2] {
     [mg, eg]
 }
 
+/// Shield squares one and two ranks in front of a king, per colour, distance and square.
+pub const SHIELD_MASK: [[[BitBoard; 64]; 2]; 2] = shield_masks();
+
+const fn shield_masks() -> [[[BitBoard; 64]; 2]; 2] {
+    let mut m = [[[0; 64]; 2]; 2];
+    let mut sq = 0;
+    while sq < 64 {
+        let (file, rank) = (sq % 8, sq / 8);
+        let mut files = FILE_H << file;
+        if file > 0 {
+            files |= FILE_H << (file - 1);
+        }
+        if file < 7 {
+            files |= FILE_H << (file + 1);
+        }
+        let mut d = 0;
+        while d < 2 {
+            if rank + d < 7 {
+                m[0][d][sq] = files & RANK_1 << (8 * (rank + d + 1));
+            }
+            if rank > d {
+                m[1][d][sq] = files & RANK_1 << (8 * (rank - d - 1));
+            }
+            d += 1;
+        }
+        sq += 1;
+    }
+    m
+}
+
+pub fn rook_bonus(pos: &Position, colour: usize) -> [i32; 2] {
+    let [mut mg, mut eg] = [0; 2];
+    for s in bits(pos.pieces[ROOK] & pos.color[colour]) {
+        let pawns = pos.pieces[PAWN] & FILE_H << (s % 8);
+        if pawns == 0 {
+            // No pawns.
+            mg += ROOK_OPEN[0];
+            eg += ROOK_OPEN[1];
+        } else if pawns & pos.color[colour] == 0 {
+            // Only enemy pawns.
+            mg += ROOK_SEMI_OPEN[0];
+            eg += ROOK_SEMI_OPEN[1];
+        }
+    }
+    [mg, eg]
+}
+
+pub fn king_safety(pos: &Position, colour: usize) -> [i32; 2] {
+    let ours = pos.pieces[PAWN] & pos.color[colour];
+    let ksq = (pos.pieces[KING] & pos.color[colour]).trailing_zeros() as usize;
+    let near = (SHIELD_MASK[colour][0][ksq] & ours).count_ones() as i32;
+    let far = (SHIELD_MASK[colour][1][ksq] & ours).count_ones() as i32;
+    [near * SHIELD[0][0] + far * SHIELD[1][0], near * SHIELD[0][1] + far * SHIELD[1][1]]
+}
+
 pub fn evaluate(pos: &Position) -> i32 {
     let [mut mg, mut eg] = [[0, 0]; 2];
     let mut phase = 0;
@@ -133,6 +191,12 @@ pub fn evaluate(pos: &Position) -> i32 {
         let [mmg, meg] = mobility(pos, colour);
         mg[colour] += mmg;
         eg[colour] += meg;
+        let [rmg, reg] = rook_bonus(pos, colour);
+        mg[colour] += rmg;
+        eg[colour] += reg;
+        let [kmg, keg] = king_safety(pos, colour);
+        mg[colour] += kmg;
+        eg[colour] += keg;
     }
 
     let us = pos.player as usize;
