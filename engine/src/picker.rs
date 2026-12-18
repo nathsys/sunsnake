@@ -70,5 +70,5 @@ pub fn move_score(pos: &Position, m: Move, killers: Option<&[Move; 2]>, his: &Qu
         return his[pos.player as usize][pos.piece_on(from)][to] as i32;
     }
     let to_piece = if flag == EP_CAPTURE { PAWN } else { pos.piece_on(to) };
-    100_000 + (to_piece * 8 - pos.piece_on(from)) as i32
+    100_000 + (to_piece * 8) as i32 - pos.piece_on(from) as i32
 }
