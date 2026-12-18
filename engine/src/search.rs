@@ -193,15 +193,36 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         }
         let mut best = 0;
 
-        for m in picker {
-            if best == 0 {
+        for (i, m) in picker.enumerate() {
+            if i == 0 {
                 best = m;
             }
             let mut child = *pos;
             make_move_dyn(&mut child, m);
             self.history.push(pos.hash);
-            let score = -self.negamax(&child, depth - 1, -beta, -alpha, ply + 1);
+
+            let mut score;
+            if i == 0 {
+                score = -self.negamax(&child, depth - 1, -beta, -alpha, ply + 1);
+            } else {
+                // PVS & LMR reduction.
+                let reduce = i >= 3 && depth >= 3 && decode(m).2 & CAPTURE == 0 && !pos.in_check() && !child.in_check();
+                let r = if reduce { 1 } else { 0 };
+                score = -self.negamax(&child, depth - 1 - r, -alpha - 1, -alpha, ply + 1);
+
+                if r > 0 && score > alpha {
+                    // Promising move, evaluate with full depth.
+                    score = -self.negamax(&child, depth - 1, -alpha - 1, -alpha, ply + 1);
+                }
+
+                if score < beta && score > alpha {
+                    // Might be best move, reevaluate move with full window.
+                    score = -self.negamax(&child, depth - 1, -beta, -alpha, ply + 1);
+                }
+            }
+
             self.history.pop();
+
             if score >= beta {
                 self.store(pos.hash, m, score, depth, LOWER, ply);
                 if m & CAPTURE == 0 {
