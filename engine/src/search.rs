@@ -1,6 +1,7 @@
 use crate::Host;
 use crate::eval::evaluate;
 use crate::history::History;
+use crate::params::*;
 use crate::picker::{MovePicker, QuietHistory};
 use crate::tt::{EXACT, Entry, LOWER, Tt, UPPER};
 use sunsnake_core::*;
@@ -8,8 +9,6 @@ use sunsnake_core::*;
 pub const INF: i32 = 32_000;
 pub const MATE: i32 = 30_000;
 const MAX_PLY: i32 = 256;
-const NULL_R: i32 = 2;
-const RFP_MARGIN: i32 = 100;
 
 /// Mate score relative to this node.
 fn to_tt(score: i32, ply: i32) -> i32 {
@@ -60,6 +59,7 @@ pub struct Search<'a, 'b, H: Host> {
 
 impl<'a, 'b, H: Host> Search<'a, 'b, H> {
     pub fn new(host: &'a mut H, history: &'a mut History, tt: &'a mut Tt<'b>, budget: Option<u32>) -> Self {
+        tt.new_search();
         Self {
             host,
             history,
@@ -184,17 +184,17 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         }
 
         // Reverse futility pruning. Only low depth, not in check, non-mate scores.
-        if depth <= 6 && !in_check && beta < MATE - MAX_PLY && evaluate(pos) - RFP_MARGIN * depth >= beta {
+        if depth <= RFP_MAX_DEPTH && !in_check && beta < MATE - MAX_PLY && evaluate(pos) - rfp_margin(depth) >= beta {
             return beta;
         }
 
         // Null-move pruning.
         let us = pos.player as usize;
-        if depth >= 3 && !in_check && pos.pieces_of(us)[KNIGHT..=QUEEN].iter().any(|&b| b != 0) {
+        if depth >= NULL_MIN_DEPTH && !in_check && pos.pieces_of(us)[KNIGHT..=QUEEN].iter().any(|&b| b != 0) {
             let mut child = *pos;
             make_null_move(&mut child);
             child.halfmove = 0;
-            let score = -self.negamax(&child, depth - 1 - NULL_R, -beta, -beta + 1, ply + 1);
+            let score = -self.negamax(&child, depth - 1 - null_reduction(depth), -beta, -beta + 1, ply + 1);
             if score >= beta {
                 return beta;
             }
@@ -222,8 +222,12 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                 score = -self.negamax(&child, depth - 1, -beta, -alpha, ply + 1);
             } else {
                 // PVS & LMR reduction.
-                let reduce = i >= 3 && depth >= 3 && m & (PROMOTION | CAPTURE) == 0 && !in_check && !child.in_check();
-                let r = if reduce { 1 } else { 0 };
+                let reduce = i >= LMR_MIN_MOVE
+                    && depth >= LMR_MIN_DEPTH
+                    && m & (PROMOTION | CAPTURE) == 0
+                    && !in_check
+                    && !child.in_check();
+                let r = if reduce { lmr_reduction(depth, i) } else { 0 };
                 score = -self.negamax(&child, depth - 1 - r, -alpha - 1, -alpha, ply + 1);
 
                 if r > 0 && score > alpha {
