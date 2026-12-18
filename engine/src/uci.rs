@@ -1,4 +1,5 @@
-use crate::search::Search;
+use crate::params::{hard_limit, soft_limit};
+use crate::search::{Limits, Search};
 use crate::tt::{Entry, Tt};
 use crate::{Host, history::History};
 use sunsnake_core::{Move, Position, make_move_dyn, move_to_string, parse_move};
@@ -47,16 +48,21 @@ fn process_position_cmd(args: &str, game: &mut Game) -> Option<()> {
 /// Time kept back per move for communication delays.
 pub const MOVE_OVERHEAD: u32 = 50;
 
-/// Search time in ms for a move, or None for no limit.
-pub fn time_budget(movetime: Option<u32>, time: Option<u32>, inc: u32) -> Option<u32> {
-    let budget = match movetime {
-        Some(m) => m.saturating_sub(MOVE_OVERHEAD),
+/// Soft and hard search limits in ms, or None for no limit.
+pub fn time_budget(movetime: Option<u32>, time: Option<u32>, inc: u32) -> Option<Limits> {
+    let (soft, hard) = match movetime {
+        Some(m) => {
+            let t = m.saturating_sub(MOVE_OVERHEAD);
+            (t, t)
+        }
         None => {
             let t = time?;
-            (t / 30 + inc / 2).min(t.saturating_sub(MOVE_OVERHEAD) / 2)
+            let soft = soft_limit(t, inc);
+            let hard = hard_limit(t, soft).min(t.saturating_sub(MOVE_OVERHEAD) / 2);
+            (soft.min(hard), hard)
         }
     };
-    Some(budget.max(5))
+    Some(Limits { soft: soft.max(5), hard: hard.max(5) })
 }
 
 /// Perform a search.

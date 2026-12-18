@@ -2,7 +2,7 @@ mod common;
 use common::{Mock, parse_score};
 use sunsnake::{
     history::History,
-    search::Search,
+    search::{Limits, Search},
     tt::Tt,
     uci::{Game, process},
 };
@@ -66,10 +66,10 @@ fn shallow_depths_still_return_a_move() {
 const KIWIPETE: &str = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
 
 /// Search without a depth limit.
-fn search_with(fen: &str, budget: Option<u32>, input: &[&'static str]) -> (Option<Move>, bool) {
+fn search_with(fen: &str, limits: Option<Limits>, input: &[&'static str]) -> (Option<Move>, bool) {
     let pos = Position::from_fen(fen).expect("test FEN should be valid");
     let mut host = Mock::with_input(input);
-    Search::new(&mut host, &mut History::default(), &mut Tt::default(), budget).search(&pos, None)
+    Search::new(&mut host, &mut History::default(), &mut Tt::default(), limits).search(&pos, None)
 }
 
 #[test]
@@ -88,7 +88,7 @@ fn quit_ends_search_and_is_reported() {
 
 #[test]
 fn time_budget_ends_search() {
-    let (m, _) = search_with(START_FEN, Some(50), &[]);
+    let (m, _) = search_with(START_FEN, Some(Limits { soft: 25, hard: 50 }), &[]);
     assert!(m.is_some());
 }
 

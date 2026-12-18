@@ -1,6 +1,6 @@
 mod common;
 use common::{Mock, parse_score};
-use sunsnake::search::MATE;
+use sunsnake::search::{Limits, MATE};
 use sunsnake::tt::{Entry, Tt};
 use sunsnake::uci::{Game, MOVE_OVERHEAD, process, run, time_budget};
 use sunsnake_core::*;
@@ -240,24 +240,27 @@ fn budget_without_time_is_unlimited() {
 
 #[test]
 fn budget_keeps_overhead_for_movetime() {
-    assert_eq!(time_budget(Some(1000), None, 0), Some(1000 - MOVE_OVERHEAD));
+    let t = 1000 - MOVE_OVERHEAD;
+    assert_eq!(time_budget(Some(1000), None, 0), Some(Limits { soft: t, hard: t }));
 }
 
 #[test]
 fn budget_normal_clock() {
-    assert_eq!(time_budget(None, Some(60_000), 1000), Some(2000 + 500));
+    assert_eq!(time_budget(None, Some(60_000), 1000), Some(Limits { soft: 1500 + 750, hard: 3 * 2250 }));
 }
 
 #[test]
 fn budget_never_exceeds_remaining_time() {
-    let budget = time_budget(None, Some(500), 2000).unwrap();
-    assert!(budget + MOVE_OVERHEAD < 500, "got {budget}");
+    let l = time_budget(None, Some(500), 2000).unwrap();
+    assert!(l.hard + MOVE_OVERHEAD < 500, "got {l:?}");
+    assert!(l.soft <= l.hard, "got {l:?}");
 }
 
 #[test]
 fn budget_has_a_minimum() {
-    assert_eq!(time_budget(None, Some(0), 0), Some(5));
-    assert_eq!(time_budget(Some(10), None, 0), Some(5));
+    let min = Some(Limits { soft: 5, hard: 5 });
+    assert_eq!(time_budget(None, Some(0), 0), min);
+    assert_eq!(time_budget(Some(10), None, 0), min);
 }
 
 #[test]

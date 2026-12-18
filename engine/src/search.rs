@@ -47,7 +47,7 @@ pub struct Search<'a, 'b, H: Host> {
     /// Hashes of earlier positions.
     history: &'a mut History,
     start: u32,
-    budget: u32,
+    limits: Limits,
     nodes: u64,
     stopped: bool,
     quit: bool,
@@ -57,14 +57,20 @@ pub struct Search<'a, 'b, H: Host> {
     his_heur: QuietHistory,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Limits {
+    pub soft: u32,
+    pub hard: u32,
+}
+
 impl<'a, 'b, H: Host> Search<'a, 'b, H> {
-    pub fn new(host: &'a mut H, history: &'a mut History, tt: &'a mut Tt<'b>, budget: Option<u32>) -> Self {
+    pub fn new(host: &'a mut H, history: &'a mut History, tt: &'a mut Tt<'b>, budget: Option<Limits>) -> Self {
         tt.new_search();
         Self {
             host,
             history,
             start: 0,
-            budget: budget.unwrap_or(u32::MAX),
+            limits: budget.unwrap_or(Limits { soft: u32::MAX, hard: u32::MAX }),
             nodes: 0,
             stopped: false,
             quit: false,
@@ -86,9 +92,9 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         let mut buf = [0u8; 16];
         if let Some(n) = self.host.read_line(&mut buf) {
             match core::str::from_utf8(&buf[..n]).unwrap_or("").trim() {
-                "stop" => self.budget = 0,
+                "stop" => self.limits.hard = 0,
                 "quit" => {
-                    self.budget = 0;
+                    self.limits.hard = 0;
                     self.quit = true;
                 }
                 "isready" => {
@@ -100,7 +106,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         if !self.one_depth_done {
             return false;
         }
-        self.stopped = self.stopped || self.host.now_ms().wrapping_sub(self.start) >= self.budget;
+        self.stopped = self.stopped || self.host.now_ms().wrapping_sub(self.start) >= self.limits.hard;
         self.stopped
     }
 
@@ -287,12 +293,16 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
     pub fn search(&mut self, pos: &Position, max_depth: Option<u32>) -> (Option<Move>, bool) {
         self.start = self.host.now_ms();
         let mut best = None;
+        let mut stable = 0;
         for depth in 1..=(max_depth.unwrap_or(64).max(1) as i32) {
             if let Some((m, s)) = self.search_root(pos, depth, best) {
                 if self.stopped {
                     break;
                 }
+                stable = if best == Some(m) { stable + 1 } else { 0 };
+
                 best = Some(m);
+
                 let nodes = self.nodes;
                 let time = self.host.now_ms().wrapping_sub(self.start);
                 let nps = nodes * 1000 / time.max(1) as u64;
@@ -303,7 +313,9 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                     "info depth {depth} score {kind} {value} nodes {nodes} nps {nps} time {time} pv {mv_str}"
                 );
                 self.one_depth_done = true;
-                if self.host.now_ms().wrapping_sub(self.start) > self.budget / 2 {
+                if self.host.now_ms().wrapping_sub(self.start)
+                    > scaled_soft(self.limits.soft, stable).min(self.limits.hard)
+                {
                     break;
                 }
             }
