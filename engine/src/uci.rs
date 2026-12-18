@@ -3,6 +3,8 @@ use crate::tt::{Entry, Tt};
 use crate::{Host, history::History};
 use sunsnake_core::{Move, Position, make_move_dyn, move_to_string, parse_move};
 
+const BUFFSIZE: usize = 8192;
+
 /// Position and history of the game.
 #[derive(Default)]
 pub struct Game<'a> {
@@ -113,7 +115,7 @@ pub fn process<H: Host>(line: &str, host: &mut H, game: &mut Game) -> bool {
 
 /// Loop that processes input lines.
 pub fn run<H: Host>(host: &mut H, tt: &mut [Entry]) {
-    let mut buf = [0u8; 2048];
+    let mut buf = [0u8; BUFFSIZE];
     let mut game = Game { tt: Tt::new(tt), ..Default::default() };
     while let Some(n) = host.wait_line(&mut buf) {
         let line = core::str::from_utf8(&buf[..n]).unwrap_or("");
