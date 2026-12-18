@@ -6,7 +6,7 @@ A small UCI chess engine in Rust with its own bitboard move generator. The engin
 
 ## Currently in development
 
-- Killer moves and history heuristic for move ordering
+- History heuristic for move ordering
 - Late move reductions and principal variation search
 - Real-time firmware for the STM32 NUCLEO-F411RE with deadline-monotonic scheduling and response-time analysis
 - Portable firmware core with per-board memory limits (TT size, history length, search depth) for boards with 16 KB of RAM or more
