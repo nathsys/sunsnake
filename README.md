@@ -26,10 +26,12 @@ Move ordering:
 
 Evaluation:
 - Tapered piece-square tables from PeSTO
+- Bishop pair bonus
 
 Engine:
 - `no_std` and allocation-free, with all I/O and timing behind a host trait
-- UCI protocol with time management and mate scores
+- UCI protocol with mate scores
+- Time management with soft and hard limits, scaled by best-move stability
 
 ## Currently in development
 
