@@ -1,3 +1,7 @@
+// Evaluation params.
+pub const BISHOP_PAIR: [i32; 2] = [30, 50];
+
+// Search params.
 pub const RFP_MAX_DEPTH: i32 = 6;
 pub const NULL_MIN_DEPTH: i32 = 3;
 pub const LMR_MIN_DEPTH: i32 = 3;

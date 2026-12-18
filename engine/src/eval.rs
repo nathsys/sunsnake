@@ -1,5 +1,8 @@
-use crate::pst::{MAX_PHASE, PHASE, PST_EG, PST_MG};
-use sunsnake_core::{KING, PAWN, Position, bits};
+use crate::{
+    params::BISHOP_PAIR,
+    pst::{MAX_PHASE, PHASE, PST_EG, PST_MG},
+};
+use sunsnake_core::{BISHOP, KING, PAWN, Position, bits};
 
 pub fn evaluate(pos: &Position) -> i32 {
     let [mut mg, mut eg] = [[0, 0]; 2];
@@ -12,6 +15,10 @@ pub fn evaluate(pos: &Position) -> i32 {
                 eg[colour] += PST_EG[colour][piece][s];
                 phase += PHASE[piece];
             }
+        }
+        if (pos.pieces[BISHOP] & pos.color[colour]).count_ones() >= 2 {
+            mg[colour] += BISHOP_PAIR[0];
+            eg[colour] += BISHOP_PAIR[1];
         }
     }
 

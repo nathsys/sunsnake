@@ -32,12 +32,14 @@ fn other_side(fen: &str) -> String {
     format!("{} {} {} - {}", f[0], if f[1] == "w" { "b" } else { "w" }, f[2], f[4..].join(" "))
 }
 
-const POSITIONS: [&str; 5] = [
+const POSITIONS: [&str; 7] = [
     START_FEN,
     KIWIPETE,
     "4k3/8/8/8/8/8/8/3QK3 w - - 0 1",
     "4k3/4p3/4n3/8/8/8/8/R3K3 w - - 0 1",
     "r1bq1rk1/pp2nppp/2n1p3/2ppP3/3P2Q1/P1PB4/2P2PPP/R1B1K1NR w KQ - 0 1",
+    "2n1k1n1/8/8/8/8/8/8/2B1KB2 w - - 0 1",
+    "4k3/pp3p2/8/2P5/1P3P2/1P6/7p/4K3 b - - 0 1",
 ];
 
 #[test]
@@ -98,4 +100,12 @@ fn flip_helper_is_its_own_inverse() {
     for fen in POSITIONS {
         assert_eq!(flip(&flip(fen)), fen);
     }
+}
+
+/// Pieces swapped between positions cancel out, so only the pair bonus remains.
+#[test]
+fn bishop_pair_gets_a_bonus() {
+    let pair = eval("4k3/8/8/8/8/8/8/2B1KB2 w - - 0 1") - eval("4k3/8/8/8/8/8/8/2B1KN2 w - - 0 1");
+    let no_pair = eval("4k3/8/8/8/8/8/8/1N2KB2 w - - 0 1") - eval("4k3/8/8/8/8/8/8/1N2KN2 w - - 0 1");
+    assert!(pair - no_pair >= 10, "pair bonus {}", pair - no_pair);
 }
