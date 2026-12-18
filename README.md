@@ -4,9 +4,35 @@
 
 A small UCI chess engine in Rust with its own bitboard move generator. The engine is `no_std` and allocation-free. This engine is currently in development but can be played using the link above.
 
+## Features
+
+Search:
+- Negamax alpha-beta with iterative deepening
+- Principal variation search
+- Quiescence search
+- Transposition table with depth-preferred replacement and mate score handling
+- Null-move pruning with depth-adaptive reduction
+- Late move reductions
+- Reverse futility pruning
+- Check extension
+- Draw detection by repetition and the 50-move rule
+
+Move ordering:
+- Hash move first
+- MVV-LVA for captures
+- Killer moves
+- History heuristic
+- Lazy move picker that scores each move once
+
+Evaluation:
+- Tapered piece-square tables from PeSTO
+
+Engine:
+- `no_std` and allocation-free, with all I/O and timing behind a host trait
+- UCI protocol with time management and mate scores
+
 ## Currently in development
 
-- Late move reductions and principal variation search
 - Real-time firmware for the STM32 NUCLEO-F411RE with deadline-monotonic scheduling and response-time analysis
 - Portable firmware core with per-board memory limits (TT size, history length, search depth) for boards with 16 KB of RAM or more
 - Raspberry Pi Pico (RP2040) port
