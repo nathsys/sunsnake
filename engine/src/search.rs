@@ -1,8 +1,8 @@
 use crate::Host;
 use crate::eval::evaluate;
 use crate::history::History;
+use crate::picker::{MovePicker, QuietHistory};
 use crate::tt::{EXACT, Entry, LOWER, Tt, UPPER};
-use core::cmp::Reverse;
 use sunsnake_core::*;
 
 pub const INF: i32 = 32_000;
@@ -44,34 +44,7 @@ pub struct Search<'a, 'b, H: Host> {
     one_depth_done: bool,
     tt: &'a mut Tt<'b>,
     killers: [[Move; 2]; MAX_PLY as usize],
-}
-
-/// Scores a move, used to sort a move list on which moves are more likely to be good moves.
-#[inline(always)]
-fn move_score(pos: &Position, m: Move, killers: Option<&[Move; 2]>) -> i32 {
-    let (from, to, flag) = decode(m);
-    if flag & CAPTURE == 0 {
-        if flag & PROMOTION != 0 {
-            return (1000 + flag - PROMOTION) as i32;
-        }
-        // Killer moves.
-        if let Some(k) = killers {
-            if m == k[0] {
-                return 900;
-            }
-            if m == k[1] {
-                return 800;
-            }
-        }
-        return 0;
-    }
-    let to_piece = if flag == EP_CAPTURE { PAWN } else { pos.piece_on(to) };
-    (1000 + to_piece * 8 - pos.piece_on(from)) as i32
-}
-
-fn sort_movelist(mut moves: MoveList, pos: &Position, killers: Option<&[Move; 2]>) -> MoveList {
-    moves.sort_unstable_by_key(|&m| Reverse(move_score(pos, m, killers)));
-    moves
+    his_heur: QuietHistory,
 }
 
 impl<'a, 'b, H: Host> Search<'a, 'b, H> {
@@ -87,6 +60,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             one_depth_done: false,
             tt,
             killers: [[0u16; 2]; MAX_PLY as usize],
+            his_heur: [[[0i16; 64]; 6]; 2],
         }
     }
 
@@ -119,6 +93,17 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         self.stopped
     }
 
+    fn update_quiet(&mut self, pos: &Position, m: Move, depth: i32, ply: usize) {
+        let killers = &mut self.killers[ply];
+        if killers[0] != m {
+            killers[1] = killers[0];
+            killers[0] = m;
+        }
+        let (from, to, _) = decode(m);
+        let h = &mut self.his_heur[pos.player as usize][pos.piece_on(from)][to];
+        *h = h.saturating_add((depth * depth) as i16);
+    }
+
     /// Evaluate captures until none are left.
     fn quiesce(&mut self, pos: &Position, mut alpha: i32, beta: i32) -> i32 {
         self.nodes += 1;
@@ -131,12 +116,11 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         } else if stand_pat > alpha {
             alpha = stand_pat;
         }
-        for &cap in sort_movelist(generate_captures_dyn(pos), pos, None).iter() {
+        let picker = MovePicker::new(generate_captures_dyn(pos), pos, None, None, &self.his_heur);
+        for cap in picker {
             let mut child = *pos;
             make_move_dyn(&mut child, cap);
-            self.history.push(pos.hash);
             let score = -self.quiesce(&child, -beta, -alpha);
-            self.history.pop();
             if score >= beta {
                 return score;
             } else if score > alpha {
@@ -152,12 +136,18 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         self.nodes += 1;
 
         // Guards.
+        if ply >= MAX_PLY - 1 {
+            return evaluate(pos);
+        }
         if self.stopped || (self.nodes & 2047 == 0 && self.check_stop()) {
             return 0;
         }
         if pos.halfmove >= 100 || self.history.is_repetition(pos.hash, pos.halfmove) {
             return 0;
         }
+        let in_check = pos.in_check();
+        // Perform an extra depth if position is in check.
+        let depth = if in_check { depth + 1 } else { depth };
         if depth <= 0 {
             return self.quiesce(pos, alpha, beta);
         }
@@ -184,7 +174,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
 
         // Null-move pruning.
         let us = pos.player as usize;
-        if depth >= 3 && !pos.in_check() && pos.pieces_of(us)[KNIGHT..=QUEEN].iter().any(|&b| b != 0) {
+        if depth >= 3 && !in_check && pos.pieces_of(us)[KNIGHT..=QUEEN].iter().any(|&b| b != 0) {
             let mut child = *pos;
             make_null_move(&mut child);
             child.halfmove = 0;
@@ -195,14 +185,18 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         }
 
         // Move loop.
-        let mut moves = sort_movelist(generate_moves_dyn(pos), pos, Some(&self.killers[ply as usize]));
-        if moves.is_empty() {
-            return if pos.in_check() { -MATE + ply } else { 0 };
+        let p = ply as usize;
+        let killers = Some(&self.killers[p]);
+        let picker = MovePicker::new(generate_moves_dyn(pos), pos, tt_move, killers, &self.his_heur);
+        if picker.is_empty() {
+            return if in_check { -MATE + ply } else { 0 };
         }
-        moves.move_to_front(tt_move);
-        let mut best = moves[0];
+        let mut best = 0;
 
-        for &m in moves.iter() {
+        for m in picker {
+            if best == 0 {
+                best = m;
+            }
             let mut child = *pos;
             make_move_dyn(&mut child, m);
             self.history.push(pos.hash);
@@ -210,9 +204,8 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             self.history.pop();
             if score >= beta {
                 self.store(pos.hash, m, score, depth, LOWER, ply);
-                if m & CAPTURE == 0 && self.killers[ply as usize][0] != m {
-                    self.killers[ply as usize][1] = self.killers[ply as usize][0];
-                    self.killers[ply as usize][0] = m;
+                if m & CAPTURE == 0 {
+                    self.update_quiet(pos, m, depth, p);
                 }
                 return score;
             }
@@ -233,7 +226,9 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
 
         let (mut alpha, beta) = (-INF, INF);
 
-        for &m in sort_movelist(generate_moves_dyn(pos), pos, None).move_to_front(prev_best).iter() {
+        let picker = MovePicker::new(generate_moves_dyn(pos), pos, prev_best, None, &self.his_heur);
+
+        for m in picker {
             let mut child = *pos;
             make_move_dyn(&mut child, m);
             self.history.push(pos.hash);
@@ -261,6 +256,9 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                 let mv_str: MoveName = move_to_string(m);
                 let _ = writeln!(self.host, "info depth {depth} score cp {s} nodes {nodes} pv {mv_str}");
                 self.one_depth_done = true;
+                if self.host.now_ms().wrapping_sub(self.start) > self.budget / 2 {
+                    break;
+                }
             }
         }
         (best, self.quit)
