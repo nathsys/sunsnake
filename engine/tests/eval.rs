@@ -1,5 +1,5 @@
-use sunsnake::eval::evaluate;
-use sunsnake_core::{Position, START_FEN};
+use sunsnake::eval::{ADJACENT_FILES, PASSED_MASK, evaluate};
+use sunsnake_core::{FILE_H, Position, START_FEN};
 
 const KIWIPETE: &str = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
 
@@ -108,4 +108,55 @@ fn bishop_pair_gets_a_bonus() {
     let pair = eval("4k3/8/8/8/8/8/8/2B1KB2 w - - 0 1") - eval("4k3/8/8/8/8/8/8/2B1KN2 w - - 0 1");
     let no_pair = eval("4k3/8/8/8/8/8/8/1N2KB2 w - - 0 1") - eval("4k3/8/8/8/8/8/8/1N2KN2 w - - 0 1");
     assert!(pair - no_pair >= 10, "pair bonus {}", pair - no_pair);
+}
+
+/// Square index from a name like "e4", with h1 as bit 0.
+fn sq(name: &str) -> usize {
+    let b = name.as_bytes();
+    (b[1] - b'1') as usize * 8 + (b'h' - b[0]) as usize
+}
+
+fn squares(names: &[&str]) -> u64 {
+    names.iter().fold(0, |bb, n| bb | 1 << sq(n))
+}
+
+#[test]
+fn passed_mask_covers_front_and_neighbour_files() {
+    let front = ["d5", "e5", "f5", "d6", "e6", "f6", "d7", "e7", "f7", "d8", "e8", "f8"];
+    assert_eq!(PASSED_MASK[0][sq("e4")], squares(&front));
+    let behind = ["d3", "e3", "f3", "d2", "e2", "f2", "d1", "e1", "f1"];
+    assert_eq!(PASSED_MASK[1][sq("e4")], squares(&behind));
+}
+
+#[test]
+fn passed_mask_does_not_wrap_at_board_edges() {
+    assert_eq!(PASSED_MASK[0][sq("a6")], squares(&["a7", "b7", "a8", "b8"]));
+    assert_eq!(PASSED_MASK[0][sq("h6")], squares(&["g7", "h7", "g8", "h8"]));
+    assert_eq!(PASSED_MASK[0][sq("e8")], 0);
+    assert_eq!(PASSED_MASK[1][sq("e1")], 0);
+}
+
+#[test]
+fn passed_masks_mirror_between_colours() {
+    for s in 0..64 {
+        assert_eq!(PASSED_MASK[1][s], PASSED_MASK[0][s ^ 56].swap_bytes(), "square {s}");
+    }
+}
+
+#[test]
+fn adjacent_files_are_the_neighbours() {
+    let file = |f: u8| FILE_H << (b'h' - f);
+    assert_eq!(ADJACENT_FILES[sq("e1")], file(b'd') | file(b'f'));
+    assert_eq!(ADJACENT_FILES[sq("a1")], file(b'b'));
+    assert_eq!(ADJACENT_FILES[sq("h1")], file(b'g'));
+}
+
+#[test]
+fn doubled_pawns_are_worse_than_connected_pawns() {
+    assert!(eval("4k3/8/8/8/8/3P4/3P4/4K3 w - - 0 1") < eval("4k3/8/8/8/8/3P4/2P5/4K3 w - - 0 1"));
+}
+
+#[test]
+fn isolated_pawn_is_worse_than_supported_pawn() {
+    assert!(eval("4k3/8/8/8/8/8/P2P4/4K3 w - - 0 1") < eval("4k3/8/8/8/8/8/2PP4/4K3 w - - 0 1"));
 }
