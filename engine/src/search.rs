@@ -116,9 +116,21 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             killers[1] = killers[0];
             killers[0] = m;
         }
+        self.bump(pos, m, history_bonus(depth));
+    }
+
+    /// Nudge a quiet move's history towards the bonus sign, saturating at the history limit.
+    fn bump(&mut self, pos: &Position, m: Move, bonus: i32) {
         let (from, to, _) = decode(m);
         let h = &mut self.his_heur[pos.player as usize][pos.piece_on(from)][to];
-        *h = h.saturating_add((depth * depth) as i16);
+        let v = *h as i32;
+        *h = (v + bonus - v * bonus.abs() / HISTORY_MAX) as i16;
+    }
+
+    /// History score of a quiet move.
+    fn hist(&self, pos: &Position, m: Move) -> i32 {
+        let (from, to, _) = decode(m);
+        self.his_heur[pos.player as usize][pos.piece_on(from)][to] as i32
     }
 
     /// Evaluate captures until none are left.
@@ -214,6 +226,8 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             return if in_check { -MATE + ply } else { 0 };
         }
         let mut best = 0;
+        let mut quiets = [0u16; 64];
+        let mut nq = 0;
 
         for (i, m) in picker.enumerate() {
             if i == 0 {
@@ -233,7 +247,15 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                     && m & (PROMOTION | CAPTURE) == 0
                     && !in_check
                     && !child.in_check();
-                let r = if reduce { lmr_reduction(depth, i) } else { 0 };
+                let mut r = if reduce { lmr_reduction(depth, i) } else { 0 };
+                if reduce {
+                    // Reduce killers and good history less, bad history more.
+                    if self.killers[p].contains(&m) {
+                        r -= 1;
+                    }
+                    r -= self.hist(pos, m) / LMR_HISTORY_DIV;
+                    r = r.clamp(0, depth - 2);
+                }
                 score = -self.negamax(&child, depth - 1 - r, -alpha - 1, -alpha, ply + 1);
 
                 if r > 0 && score > alpha {
@@ -253,12 +275,20 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                 self.store(pos.hash, m, score, depth, LOWER, ply);
                 if m & CAPTURE == 0 {
                     self.update_quiet(pos, m, depth, p);
+                    // Penalise the quiet moves that failed before the cutoff.
+                    for &q in &quiets[..nq] {
+                        self.bump(pos, q, -history_bonus(depth));
+                    }
                 }
                 return score;
             }
             if score > alpha {
                 alpha = score;
                 best = m;
+            }
+            if m & (CAPTURE | PROMOTION) == 0 && nq < 64 {
+                quiets[nq] = m;
+                nq += 1;
             }
         }
 
