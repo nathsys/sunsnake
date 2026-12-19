@@ -9,6 +9,7 @@ pub const ROOK_SEMI_OPEN: [i32; 2] = [6, 19];
 pub const SHIELD: [[i32; 2]; 2] = [[13, -8], [11, -5]];
 pub const MOBILITY: [[i32; 2]; 4] = [[4, 0], [5, 1], [3, 3], [1, 6]];
 pub const MOBILITY_BASE: [i32; 4] = [4, 6, 7, 13];
+pub const SEE_VALUE: [i32; 6] = [100, 300, 300, 500, 900, 0];
 
 // Search params.
 pub const RFP_MAX_DEPTH: i32 = 6;

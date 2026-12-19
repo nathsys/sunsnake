@@ -127,6 +127,18 @@ impl Position {
             != 0
     }
 
+    /// Returns all pieces of both colours attacking a square.
+    #[inline(always)]
+    pub fn attackers_to(&self, s: Square, occ: BitBoard) -> BitBoard {
+        let p = &self.pieces;
+        (pawn_attacks::<Black>(1 << s) & p[PAWN] & self.color[0]
+            | pawn_attacks::<White>(1 << s) & p[PAWN] & self.color[1]
+            | knight_attacks(s) & p[KNIGHT]
+            | king_attacks(s) & p[KING]
+            | slider_attackers(s, occ, p))
+            & occ
+    }
+
     /// Returns attack board for given player.
     #[inline(always)]
     pub fn attacks_by<P: Side>(&self, occ: BitBoard) -> BitBoard {

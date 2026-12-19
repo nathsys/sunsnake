@@ -5,6 +5,7 @@ pub mod params;
 pub mod picker;
 pub mod pst;
 pub mod search;
+pub mod see;
 pub mod tt;
 pub mod uci;
 

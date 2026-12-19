@@ -133,7 +133,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         } else if stand_pat > alpha {
             alpha = stand_pat;
         }
-        let picker = MovePicker::new(generate_captures_dyn(pos), pos, None, None, &self.his_heur);
+        let picker = MovePicker::new(generate_captures_dyn(pos), pos, None, None, &self.his_heur).skip_bad_captures();
         for cap in picker {
             let mut child = *pos;
             make_move_dyn(&mut child, cap);
