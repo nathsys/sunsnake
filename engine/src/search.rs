@@ -305,11 +305,20 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
 
         let picker = MovePicker::new(generate_moves_dyn(pos), pos, prev_best, None, &self.his_heur);
 
-        for m in picker {
+        for (i, m) in picker.enumerate() {
             let mut child = *pos;
             make_move_dyn(&mut child, m);
             self.history.push(pos.hash);
-            let score = -self.negamax(&child, depth - 1, -beta, -alpha, 1);
+            let mut score;
+            if i == 0 {
+                score = -self.negamax(&child, depth - 1, -beta, -alpha, 1);
+            } else {
+                score = -self.negamax(&child, depth - 1, -alpha - 1, -alpha, 1);
+                if score > alpha && score < beta {
+                    score = -self.negamax(&child, depth - 1, -beta, -alpha, 1);
+                }
+            }
+
             self.history.pop();
             if score > alpha {
                 alpha = score;
