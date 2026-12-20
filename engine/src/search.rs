@@ -268,6 +268,11 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         let mut nq = 0;
 
         for (i, m) in picker.enumerate() {
+            // Late move pruning.
+            if depth <= LMP_MAX_DEPTH && !in_check && m & (CAPTURE | PROMOTION) == 0 && i >= lmp_limit(depth) {
+                continue;
+            }
+
             let mut child = *pos;
             make_move_dyn(&mut child, m);
             self.history.push(pos.hash);

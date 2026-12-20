@@ -18,6 +18,7 @@ pub const LMR_MIN_DEPTH: i32 = 3;
 pub const LMR_MIN_MOVE: usize = 3;
 pub const LMR_HISTORY_DIV: i32 = 6000;
 pub const HISTORY_MAX: i32 = 16384;
+pub const LMP_MAX_DEPTH: i32 = 3;
 
 #[inline(always)]
 pub const fn rfp_margin(depth: i32) -> i32 {
@@ -35,6 +36,11 @@ pub const fn lmr_reduction(depth: i32, i: usize) -> i32 {
     let m = if i < 63 { i } else { 63 };
     let r = LMR_TABLE[d][m] as i32;
     if r > depth - 2 { depth - 2 } else { r }
+}
+
+#[inline(always)]
+pub const fn lmp_limit(depth: i32) -> usize {
+    (3 + depth * depth) as usize
 }
 
 #[inline(always)]
