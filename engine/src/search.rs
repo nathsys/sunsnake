@@ -56,6 +56,7 @@ pub struct Search<'a, 'b, H: Host> {
     tt: &'a mut Tt<'b>,
     killers: [[Move; 2]; MAX_PLY as usize],
     his_heur: QuietHistory,
+    node_limit: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -79,7 +80,14 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             tt,
             killers: [[0u16; 2]; MAX_PLY as usize],
             his_heur: [[[0i16; 64]; 6]; 2],
+            node_limit: u64::MAX,
         }
+    }
+
+    /// Stops deepening after this many nodes, and aborts at a multiple of it.
+    pub fn with_node_limit(mut self, nodes: u64) -> Self {
+        self.node_limit = nodes;
+        self
     }
 
     fn store(&mut self, hash: Hash, mv: Move, score: i32, depth: i32, bound: u8, ply: i32) {
@@ -107,7 +115,9 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         if !self.one_depth_done {
             return false;
         }
-        self.stopped = self.stopped || self.elapsed() >= self.limits.hard;
+        // Abort a runaway depth well past the node limit.
+        let too_many_nodes = self.nodes >= self.node_limit.saturating_mul(HARD_NODE_FACTOR);
+        self.stopped = self.stopped || self.elapsed() >= self.limits.hard || too_many_nodes;
         self.stopped
     }
 
@@ -370,21 +380,25 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
     }
 
     /// Entry search function, returns best move.
-    pub fn search(&mut self, pos: &Position, max_depth: Option<u32>) -> (Option<Move>, bool) {
+    pub fn search(&mut self, pos: &Position, max_depth: Option<u32>) -> (Option<(Move, i32)>, bool) {
         self.start = self.host.now_ms();
-        let (mut best, mut stable) = (None, 0);
+        let (mut best, mut stable): (Option<(Move, i32)>, u32) = (None, 0);
         for depth in 1..=(max_depth.unwrap_or(64).max(1) as i32) {
-            let result = self.search_root(pos, depth, best, -INF, INF);
+            let prev_best = best.map(|(m, _)| m);
+            let result = self.search_root(pos, depth, prev_best, -INF, INF);
             if self.stopped {
                 break;
             }
             let Some((m, s)) = result else {
                 break;
             };
-            stable = if best == Some(m) { stable + 1 } else { 0 };
-            best = Some(m);
+            stable = if prev_best == Some(m) { stable + 1 } else { 0 };
+            best = result;
             self.report(depth, m, s);
             self.one_depth_done = true;
+            if self.nodes >= self.node_limit {
+                break;
+            }
             if self.elapsed() > scaled_soft(self.limits.soft, stable).min(self.limits.hard) {
                 break;
             }

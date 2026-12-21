@@ -45,6 +45,49 @@ impl Default for Position {
     }
 }
 
+/// Writes the position as a FEN, with the fullmove number always 1.
+impl core::fmt::Display for Position {
+    fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
+        use core::fmt::Write;
+        for rank in (0..8).rev() {
+            let mut empty = 0;
+            for s in (8 * rank..8 * rank + 8).rev() {
+                let t = self.piece_on(s);
+                if t == NONE {
+                    empty += 1;
+                    continue;
+                }
+                if empty > 0 {
+                    write!(f, "{empty}")?;
+                    empty = 0;
+                }
+                let c = b"pnbrqk"[t] as char;
+                f.write_char(if self.color[0] >> s & 1 != 0 { c.to_ascii_uppercase() } else { c })?;
+            }
+            if empty > 0 {
+                write!(f, "{empty}")?;
+            }
+            if rank > 0 {
+                f.write_char('/')?;
+            }
+        }
+        f.write_str(if self.player == Player::White { " w " } else { " b " })?;
+        if self.data & CASTLING == 0 {
+            f.write_char('-')?;
+        }
+        for (i, c) in "KQkq".chars().enumerate() {
+            if self.data >> i & 1 != 0 {
+                f.write_char(c)?;
+            }
+        }
+        match self.ep_square() {
+            Some(s) => write!(f, " {}{}", (b'h' - (s % 8) as u8) as char, s / 8 + 1)?,
+            None => f.write_str(" -")?,
+        }
+        write!(f, " {} 1", self.halfmove)
+    }
+}
+
 impl Position {
     pub fn reset(&mut self) {
         *self = Self::from_fen(START_FEN).unwrap();

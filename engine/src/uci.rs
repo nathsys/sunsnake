@@ -89,7 +89,8 @@ fn go<H: Host>(host: &mut H, game: &mut Game, args: &str) -> (Option<Move>, bool
 
     let me = game.pos.player as usize;
     let budget = time_budget(movetime, time[me], inc[me]);
-    Search::new(host, &mut game.history, &mut game.tt, budget).search(&game.pos, depth)
+    let (best, quit) = Search::new(host, &mut game.history, &mut game.tt, budget).search(&game.pos, depth);
+    (best.map(|(m, _)| m), quit)
 }
 
 /// Process an input line.

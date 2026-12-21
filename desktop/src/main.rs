@@ -1,3 +1,5 @@
+mod datagen;
+
 use std::fmt;
 use std::io::{self, BufRead, Write as _};
 use std::sync::mpsc::{Receiver, channel};
@@ -39,6 +41,21 @@ impl Host for Desktop {
 }
 
 fn main() {
+    // Usage: sunsnake datagen <threads> <games per thread> <out dir>.
+    let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("datagen") {
+        let num = |i: usize| args.get(i).and_then(|v| v.parse().ok());
+        let (Some(threads), Some(games), Some(dir)) = (num(2), num(3), args.get(4)) else {
+            eprintln!("usage: sunsnake datagen <threads> <games per thread> <out dir>");
+            std::process::exit(1);
+        };
+        if let Err(e) = datagen::run(threads, games, std::path::Path::new(dir)) {
+            eprintln!("datagen failed: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
     let (tx, rx) = channel();
     std::thread::spawn(move || {
         for line in io::stdin().lock().lines() {

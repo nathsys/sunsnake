@@ -76,3 +76,22 @@ fn clock_is_not_part_of_the_hash() {
     clocks(&mut p, &["g1f3", "g8f6", "f3g1", "f6g8"]);
     assert_eq!((p.hash, p.halfmove), (start, 4));
 }
+
+#[test]
+fn fen_round_trips() {
+    for s in [
+        START_FEN,
+        "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+        "rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 1",
+        "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+        "r3k2r/8/8/8/3pP3/8/8/R3K2R b Kq e3 7 1",
+    ] {
+        assert_eq!(fen(s).to_string(), s);
+    }
+}
+
+#[test]
+fn fen_drops_uncapturable_en_passant() {
+    let p = fen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1");
+    assert_eq!(p.to_string(), "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1");
+}

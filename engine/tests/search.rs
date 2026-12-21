@@ -2,7 +2,7 @@ mod common;
 use common::{Mock, parse_score};
 use sunsnake::{
     history::History,
-    search::{Limits, Search},
+    search::{Limits, MATE, Search},
     tt::Tt,
     uci::{Game, process},
 };
@@ -15,7 +15,7 @@ fn best(fen: &str, depth: u32) -> String {
     Search::new(&mut Mock::default(), &mut History::default(), &mut Tt::default(), None)
         .search(&pos, Some(depth))
         .0
-        .map_or("0000".into(), |m| move_to_string(m).to_string())
+        .map_or("0000".into(), |(m, _)| move_to_string(m).to_string())
 }
 
 #[test]
@@ -69,7 +69,8 @@ const KIWIPETE: &str = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R 
 fn search_with(fen: &str, limits: Option<Limits>, input: &[&'static str]) -> (Option<Move>, bool) {
     let pos = Position::from_fen(fen).expect("test FEN should be valid");
     let mut host = Mock::with_input(input);
-    Search::new(&mut host, &mut History::default(), &mut Tt::default(), limits).search(&pos, None)
+    let (best, quit) = Search::new(&mut host, &mut History::default(), &mut Tt::default(), limits).search(&pos, None);
+    (best.map(|(m, _)| m), quit)
 }
 
 #[test]
@@ -120,7 +121,7 @@ fn search_game(game: &mut Game, depth: u32) -> (String, i32) {
     let pos = game.pos;
     let (m, _) = Search::new(&mut host, &mut game.history, &mut game.tt, None).search(&pos, Some(depth));
     let score = host.out.lines().rev().find_map(parse_score).expect("no info line with a score");
-    (m.map_or("0000".into(), |m| move_to_string(m).to_string()), score)
+    (m.map_or("0000".into(), |(m, _)| move_to_string(m).to_string()), score)
 }
 
 /// Black is a queen down.
@@ -198,4 +199,36 @@ fn finds_perpetual_check_inside_the_search() {
     let (m, score) = search_game(&mut game("position fen 7k/RR6/R7/5q2/8/6PP/7K/8 b - - 0 1"), 6);
     assert_eq!(m, "f5f2");
     assert_eq!(score, 0, "perpetual check is a draw");
+}
+
+/// Best move and score of a search capped at a node count, without a depth limit.
+fn search_nodes(fen: &str, nodes: u64) -> Option<(Move, i32)> {
+    let pos = Position::from_fen(fen).expect("test FEN should be valid");
+    Search::new(&mut Mock::default(), &mut History::default(), &mut Tt::default(), None)
+        .with_node_limit(nodes)
+        .search(&pos, None)
+        .0
+}
+
+#[test]
+fn returns_mate_score() {
+    let pos = Position::from_fen("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1").unwrap();
+    let (best, _) =
+        Search::new(&mut Mock::default(), &mut History::default(), &mut Tt::default(), None).search(&pos, Some(2));
+    let (m, score) = best.expect("should find a move");
+    assert_eq!(move_to_string(m).to_string(), "a1a8");
+    assert!(score >= MATE - 10, "score {score} is not a mate score");
+}
+
+#[test]
+fn node_limit_stops_deepening() {
+    let (_, score) = search_nodes(START_FEN, 1000).expect("should find a move");
+    assert!(score.abs() <= 100, "startpos score {score} out of range");
+}
+
+#[test]
+fn node_limit_finds_mate() {
+    let (m, score) = search_nodes("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", 1000).expect("should find a move");
+    assert_eq!(move_to_string(m).to_string(), "a1a8");
+    assert!(score >= MATE - 10);
 }
