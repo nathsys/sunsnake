@@ -11,27 +11,42 @@ Search:
 - Principal variation search
 - Quiescence search
 - Transposition table with depth-preferred replacement and mate score handling
-- Null-move pruning with depth-adaptive reduction
-- Late move reductions
+- Null-move pruning with depth-adaptive reduction, outside PV nodes
+- Logarithmic late move reductions, adjusted by history
+- Late move pruning
 - Reverse futility pruning
+- SEE pruning of losing captures
 - Check extension
 - Draw detection by repetition and the 50-move rule
 
 Move ordering:
 - Hash move first
-- MVV-LVA for captures
+- MVV-LVA for captures, with losing captures by static exchange evaluation (SEE) ordered last and skipped in quiescence search
 - Killer moves
-- History heuristic
+- History heuristic with gravity and malus
 - Lazy move picker that scores each move once
 
 Evaluation:
-- Tapered piece-square tables from PeSTO
-- Bishop pair bonus
+- NNUE, a (768 → 128)x2 → 1 network with SCReLU, trained with [bullet](https://github.com/jw1912/bullet) on self-play data
+- Quantized i16 weights embedded in the binary, with accumulators updated incrementally from move to move
+- Optional hand-crafted evaluation: tapered PeSTO piece-square tables plus Texel-tuned bishop pair, pawn structure, mobility, rook file and pawn shield terms
+
+Training data:
+- Multithreaded self-play generator with random openings and node-limited search, writing positions with their search score and game result
 
 Engine:
 - `no_std` and allocation-free, with all I/O and timing behind a host trait
 - UCI protocol with mate scores
 - Time management with soft and hard limits, scaled by best-move stability
+
+## Building
+
+```bash
+cargo build --release                         # NNUE evaluation
+cargo build --release --no-default-features   # hand-crafted evaluation, no network file needed
+```
+
+Generate training data with `sunsnake datagen <threads> <games per thread> <output dir>`.
 
 ## Currently in development
 
@@ -40,6 +55,8 @@ Engine:
 - Raspberry Pi Pico (RP2040) port
 
 ## Credits
+
+The network is trained with [bullet](https://github.com/jw1912/bullet) by Jamie Whiting, and the inference follows the layout of its simple example.
 
 The piece-square tables and piece values in `engine/src/pst.rs` are from PeSTO by Ronald Friederich, as published on the [Chess Programming Wiki](https://www.chessprogramming.org/PeSTO%27s_Evaluation_Function).
 
