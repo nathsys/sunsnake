@@ -252,8 +252,8 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             return beta;
         }
 
-        // Null-move pruning.
-        if !in_check && self.null_move_cuts(pos, depth, beta, ply) {
+        // Null-move pruning, only outside PV nodes.
+        if !in_check && beta - alpha == 1 && self.null_move_cuts(pos, depth, beta, ply) {
             return beta;
         }
 
