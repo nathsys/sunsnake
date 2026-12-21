@@ -3,6 +3,7 @@ use crate::eval::evaluate;
 use crate::history::History;
 use crate::params::*;
 use crate::picker::{MovePicker, QuietHistory};
+use crate::see::see_ge;
 use crate::tt::{EXACT, Entry, LOWER, Tt, UPPER};
 use sunsnake_core::*;
 
@@ -270,6 +271,16 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         for (i, m) in picker.enumerate() {
             // Late move pruning.
             if depth <= LMP_MAX_DEPTH && !in_check && m & (CAPTURE | PROMOTION) == 0 && i >= lmp_limit(depth) {
+                continue;
+            }
+
+            // SEE pruning of losing captures.
+            if depth <= SEE_PRUNE_MAX_DEPTH
+                && !in_check
+                && i > 0
+                && m & CAPTURE != 0
+                && !see_ge(pos, m, see_prune_margin(depth))
+            {
                 continue;
             }
 
