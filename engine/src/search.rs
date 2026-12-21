@@ -310,11 +310,8 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         }
 
         // Reverse futility pruning. Only low depth, not in check, non-mate scores.
-        if depth <= RFP_MAX_DEPTH
-            && !in_check
-            && beta < MATE - MAX_PLY
-            && evaluate(pos, accs) - rfp_margin(depth) >= beta
-        {
+        let eval = if in_check { -INF } else { evaluate(pos, accs) };
+        if depth <= RFP_MAX_DEPTH && !in_check && beta < MATE - MAX_PLY && eval - rfp_margin(depth) >= beta {
             return beta;
         }
 
@@ -336,6 +333,16 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         for (i, m) in picker.enumerate() {
             // Late move pruning.
             if depth <= LMP_MAX_DEPTH && !in_check && m & (CAPTURE | PROMOTION) == 0 && i >= lmp_limit(depth) {
+                continue;
+            }
+
+            // Futility pruning of quiet moves that cannot raise alpha.
+            if depth <= FUTILITY_MAX_DEPTH
+                && !in_check
+                && i > 0
+                && m & (CAPTURE | PROMOTION) == 0
+                && eval + futility_margin(depth) <= alpha
+            {
                 continue;
             }
 
