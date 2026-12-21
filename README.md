@@ -27,7 +27,7 @@ Move ordering:
 - Lazy move picker that scores each move once
 
 Evaluation:
-- NNUE, a (768 → 128)x2 → 1 network with SCReLU, trained with [bullet](https://github.com/jw1912/bullet) on self-play data
+- NNUE, a (768 -> 128)x2 -> 1 network with SCReLU, trained with [bullet](https://github.com/jw1912/bullet) on self-play data
 - Quantized i16 weights embedded in the binary, with accumulators updated incrementally from move to move
 - Optional hand-crafted evaluation: tapered PeSTO piece-square tables plus Texel-tuned bishop pair, pawn structure, mobility, rook file and pawn shield terms
 
