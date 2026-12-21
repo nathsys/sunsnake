@@ -9,8 +9,12 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-sunsnake = { path = "../engine" }
+sunsnake = { path = "../engine", default-features = false }
 sunsnake-core = { path = "../core" }
+
+[features]
+default = ["nnue"]
+nnue = ["sunsnake/nnue"]
 
 [[bin]]
 name = "sunsnake"

@@ -1,6 +1,8 @@
 #![no_std]
 pub mod eval;
 pub mod history;
+#[cfg(feature = "nnue")]
+pub mod nnue;
 pub mod params;
 pub mod picker;
 pub mod pst;

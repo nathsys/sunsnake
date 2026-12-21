@@ -1,6 +1,9 @@
 use crate::Host;
-use crate::eval::evaluate;
+#[cfg(not(feature = "nnue"))]
+use crate::eval;
 use crate::history::History;
+#[cfg(feature = "nnue")]
+use crate::nnue::{self, Accumulator, NET};
 use crate::params::*;
 use crate::picker::{MovePicker, QuietHistory};
 use crate::see::see_ge;
@@ -10,6 +13,52 @@ use sunsnake_core::*;
 pub const INF: i32 = 32_000;
 pub const MATE: i32 = 30_000;
 const MAX_PLY: i32 = 256;
+
+/// Accumulators of both sides, or nothing without NNUE.
+#[cfg(feature = "nnue")]
+type Accs = [Accumulator; 2];
+#[cfg(not(feature = "nnue"))]
+#[derive(Clone, Copy)]
+struct Accs;
+
+/// Returns the accumulators of the root position.
+#[cfg(feature = "nnue")]
+fn root_accs(pos: &Position) -> Accs {
+    [Accumulator::refresh(&NET, pos, 0), Accumulator::refresh(&NET, pos, 1)]
+}
+
+/// Returns the accumulators of a child position.
+#[cfg(feature = "nnue")]
+fn child_accs(parent: &Position, child: &Position, accs: &Accs) -> Accs {
+    let mut next = *accs;
+    for (color, acc) in next.iter_mut().enumerate() {
+        acc.update(&NET, parent, child, color);
+    }
+    next
+}
+
+/// Returns the network evaluation for the side to move.
+#[cfg(feature = "nnue")]
+fn evaluate(pos: &Position, accs: &Accs) -> i32 {
+    let us = pos.player as usize;
+    nnue::evaluate(&NET, &accs[us], &accs[us ^ 1])
+}
+
+#[cfg(not(feature = "nnue"))]
+fn root_accs(_: &Position) -> Accs {
+    Accs
+}
+
+#[cfg(not(feature = "nnue"))]
+fn child_accs(_: &Position, _: &Position, _: &Accs) -> Accs {
+    Accs
+}
+
+/// Returns the handcrafted evaluation for the side to move.
+#[cfg(not(feature = "nnue"))]
+fn evaluate(pos: &Position, _: &Accs) -> i32 {
+    eval::evaluate(pos)
+}
 
 /// Mate score relative to this node.
 fn to_tt(score: i32, ply: i32) -> i32 {
@@ -154,12 +203,12 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
     }
 
     /// Evaluate captures until none are left.
-    fn quiesce(&mut self, pos: &Position, mut alpha: i32, beta: i32) -> i32 {
+    fn quiesce(&mut self, pos: &Position, accs: &Accs, mut alpha: i32, beta: i32) -> i32 {
         self.nodes += 1;
         if self.stopped || (self.nodes & 2047 == 0 && self.check_stop()) {
             return 0;
         }
-        let stand_pat = evaluate(pos);
+        let stand_pat = evaluate(pos, accs);
         if stand_pat >= beta {
             return stand_pat;
         } else if stand_pat > alpha {
@@ -169,7 +218,8 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         for cap in picker {
             let mut child = *pos;
             make_move_dyn(&mut child, cap);
-            let score = -self.quiesce(&child, -beta, -alpha);
+            let next = child_accs(pos, &child, accs);
+            let score = -self.quiesce(&child, &next, -beta, -alpha);
             if score >= beta {
                 return score;
             } else if score > alpha {
@@ -197,7 +247,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
     }
 
     /// Whether passing the turn still fails high, so the node can be pruned.
-    fn null_move_cuts(&mut self, pos: &Position, depth: i32, beta: i32, ply: i32) -> bool {
+    fn null_move_cuts(&mut self, pos: &Position, accs: &Accs, depth: i32, beta: i32, ply: i32) -> bool {
         let us = pos.player as usize;
         if depth < NULL_MIN_DEPTH || !pos.pieces_of(us)[KNIGHT..=QUEEN].iter().any(|&b| b != 0) {
             return false;
@@ -205,7 +255,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         let mut child = *pos;
         make_null_move(&mut child);
         child.halfmove = 0;
-        -self.negamax(&child, depth - 1 - null_reduction(depth), -beta, -beta + 1, ply + 1) >= beta
+        -self.negamax(&child, accs, depth - 1 - null_reduction(depth), -beta, -beta + 1, ply + 1) >= beta
     }
 
     /// Late move reduction for a quiet move, smaller for killers and good history.
@@ -219,24 +269,25 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
     }
 
     /// Zero window search of a later move, re-searched at full depth and then full window if it beats alpha.
-    fn pvs(&mut self, child: &Position, depth: i32, r: i32, alpha: i32, beta: i32, ply: i32) -> i32 {
-        let mut score = -self.negamax(child, depth - 1 - r, -alpha - 1, -alpha, ply + 1);
+    #[allow(clippy::too_many_arguments)]
+    fn pvs(&mut self, child: &Position, accs: &Accs, depth: i32, r: i32, alpha: i32, beta: i32, ply: i32) -> i32 {
+        let mut score = -self.negamax(child, accs, depth - 1 - r, -alpha - 1, -alpha, ply + 1);
         if r > 0 && score > alpha {
-            score = -self.negamax(child, depth - 1, -alpha - 1, -alpha, ply + 1);
+            score = -self.negamax(child, accs, depth - 1, -alpha - 1, -alpha, ply + 1);
         }
         if score > alpha && score < beta {
-            score = -self.negamax(child, depth - 1, -beta, -alpha, ply + 1);
+            score = -self.negamax(child, accs, depth - 1, -beta, -alpha, ply + 1);
         }
         score
     }
 
     /// Negamax with alpha beta pruning.
-    fn negamax(&mut self, pos: &Position, depth: i32, mut alpha: i32, beta: i32, ply: i32) -> i32 {
+    fn negamax(&mut self, pos: &Position, accs: &Accs, depth: i32, mut alpha: i32, beta: i32, ply: i32) -> i32 {
         self.nodes += 1;
 
         // Guards.
         if ply >= MAX_PLY - 1 {
-            return evaluate(pos);
+            return evaluate(pos, accs);
         }
         if self.stopped || (self.nodes & 2047 == 0 && self.check_stop()) {
             return 0;
@@ -248,7 +299,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         // Perform an extra depth if position is in check.
         let depth = if in_check { depth + 1 } else { depth };
         if depth <= 0 {
-            return self.quiesce(pos, alpha, beta);
+            return self.quiesce(pos, accs, alpha, beta);
         }
 
         // Transposition table pruning.
@@ -259,12 +310,16 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         }
 
         // Reverse futility pruning. Only low depth, not in check, non-mate scores.
-        if depth <= RFP_MAX_DEPTH && !in_check && beta < MATE - MAX_PLY && evaluate(pos) - rfp_margin(depth) >= beta {
+        if depth <= RFP_MAX_DEPTH
+            && !in_check
+            && beta < MATE - MAX_PLY
+            && evaluate(pos, accs) - rfp_margin(depth) >= beta
+        {
             return beta;
         }
 
         // Null-move pruning, only outside PV nodes.
-        if !in_check && beta - alpha == 1 && self.null_move_cuts(pos, depth, beta, ply) {
+        if !in_check && beta - alpha == 1 && self.null_move_cuts(pos, accs, depth, beta, ply) {
             return beta;
         }
 
@@ -296,10 +351,11 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
 
             let mut child = *pos;
             make_move_dyn(&mut child, m);
+            let next = child_accs(pos, &child, accs);
             self.history.push(pos.hash);
             let score = if i == 0 {
                 best = m;
-                -self.negamax(&child, depth - 1, -beta, -alpha, ply + 1)
+                -self.negamax(&child, &next, depth - 1, -beta, -alpha, ply + 1)
             } else {
                 let reduce = i >= LMR_MIN_MOVE
                     && depth >= LMR_MIN_DEPTH
@@ -307,7 +363,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                     && !in_check
                     && !child.in_check();
                 let r = if reduce { self.reduction(pos, m, i, depth, p) } else { 0 };
-                self.pvs(&child, depth, r, alpha, beta, ply)
+                self.pvs(&child, &next, depth, r, alpha, beta, ply)
             };
             self.history.pop();
 
@@ -337,6 +393,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
     fn search_root(
         &mut self,
         pos: &Position,
+        accs: &Accs,
         depth: i32,
         prev_best: Option<Move>,
         mut alpha: i32,
@@ -347,11 +404,12 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         for (i, m) in picker.enumerate() {
             let mut child = *pos;
             make_move_dyn(&mut child, m);
+            let next = child_accs(pos, &child, accs);
             self.history.push(pos.hash);
             let score = if i == 0 {
-                -self.negamax(&child, depth - 1, -beta, -alpha, 1)
+                -self.negamax(&child, &next, depth - 1, -beta, -alpha, 1)
             } else {
-                self.pvs(&child, depth, 0, alpha, beta, 0)
+                self.pvs(&child, &next, depth, 0, alpha, beta, 0)
             };
             self.history.pop();
 
@@ -382,10 +440,12 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
     /// Entry search function, returns best move.
     pub fn search(&mut self, pos: &Position, max_depth: Option<u32>) -> (Option<(Move, i32)>, bool) {
         self.start = self.host.now_ms();
+        let accs = root_accs(pos);
+
         let (mut best, mut stable): (Option<(Move, i32)>, u32) = (None, 0);
         for depth in 1..=(max_depth.unwrap_or(64).max(1) as i32) {
             let prev_best = best.map(|(m, _)| m);
-            let result = self.search_root(pos, depth, prev_best, -INF, INF);
+            let result = self.search_root(pos, &accs, depth, prev_best, -INF, INF);
             if self.stopped {
                 break;
             }

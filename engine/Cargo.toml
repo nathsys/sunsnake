@@ -8,5 +8,9 @@ authors.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+default = ["nnue"]
+nnue = []
+
 [dependencies]
 sunsnake-core = { path = "../core" }
