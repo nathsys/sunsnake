@@ -83,8 +83,8 @@ impl Accumulator {
 pub fn evaluate(net: &Network, us: &Accumulator, them: &Accumulator) -> i32 {
     let mut sum = 0;
     for i in 0..HIDDEN {
-        sum += screlu(us.vals[i]) * net.output_weights[i] as i32;
-        sum += screlu(them.vals[i]) * net.output_weights[HIDDEN + i] as i32;
+        sum += lizard(us.vals[i], net.output_weights[i]);
+        sum += lizard(them.vals[i], net.output_weights[HIDDEN + i]);
     }
     sum /= QA;
     sum += net.output_bias as i32;
@@ -94,7 +94,7 @@ pub fn evaluate(net: &Network, us: &Accumulator, them: &Accumulator) -> i32 {
 }
 
 #[inline(always)]
-fn screlu(x: i16) -> i32 {
-    let x = (x as i32).clamp(0, QA);
-    x * x
+fn lizard(x: i16, w: i16) -> i32 {
+    let v = x.clamp(0, QA as i16);
+    (v * w) as i32 * v as i32
 }
