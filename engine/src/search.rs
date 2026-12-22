@@ -103,7 +103,6 @@ pub struct Search<'a, 'b, H: Host> {
     his_heur: QuietHistory,
     node_limit: u64,
     excluded: [Move; MAX_PLY as usize],
-    corr: [[i32; CORR_SIZE]; 2],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -129,7 +128,6 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             his_heur: [[[0i16; 64]; 6]; 2],
             node_limit: u64::MAX,
             excluded: [0; MAX_PLY as usize],
-            corr: [[0; CORR_SIZE]; 2],
         }
     }
 
@@ -196,29 +194,6 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         *h = (v + bonus - v * bonus.abs() / HISTORY_MAX) as i16;
     }
 
-    /// Correction table slot for the pawn structure and side to move.
-    fn corr_slot(&mut self, pos: &Position) -> &mut i32 {
-        let white = (pos.pieces[PAWN] & pos.color[0]).wrapping_mul(0x9E37_79B9_7F4A_7C15);
-        let black = (pos.pieces[PAWN] & pos.color[1]).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
-        &mut self.corr[pos.player as usize][((white ^ black) >> 50) as usize]
-    }
-
-    /// Static eval plus the learned correction for its pawn structure.
-    fn corrected(&mut self, pos: &Position, raw: i32) -> i32 {
-        (raw + *self.corr_slot(pos) / CORR_GRAIN).clamp(-MATE + MAX_PLY, MATE - MAX_PLY)
-    }
-
-    /// Moves the correction towards the gap between search score and static eval.
-    fn update_corr(&mut self, pos: &Position, raw: i32, score: i32, depth: i32) {
-        if score.abs() >= MATE - MAX_PLY {
-            return;
-        }
-        let diff = (score - raw).clamp(-CORR_MAX_DIFF, CORR_MAX_DIFF);
-        let w = (depth + 1).min(16);
-        let e = self.corr_slot(pos);
-        *e = (*e * (256 - w) + diff * CORR_GRAIN * w) / 256;
-    }
-
     /// History score of a quiet move.
     fn hist(&self, pos: &Position, m: Move) -> i32 {
         let (from, to, _) = decode(m);
@@ -231,7 +206,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         if self.stopped || (self.nodes & 2047 == 0 && self.check_stop()) {
             return 0;
         }
-        let stand_pat = self.corrected(pos, evaluate(pos, accs));
+        let stand_pat = evaluate(pos, accs);
         if stand_pat >= beta {
             return stand_pat;
         } else if stand_pat > alpha {
@@ -357,8 +332,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         }
 
         // Reverse futility pruning. Only low depth, not in check, non-mate scores.
-        let raw = if in_check { -INF } else { evaluate(pos, accs) };
-        let eval = if in_check { -INF } else { self.corrected(pos, raw) };
+        let eval = if in_check { -INF } else { evaluate(pos, accs) };
         if depth <= RFP_MAX_DEPTH && !in_check && beta < MATE - MAX_PLY && eval - rfp_margin(depth) >= beta {
             return beta;
         }
@@ -443,9 +417,6 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             if score >= beta {
                 if excluded == 0 {
                     self.store(pos.hash, m, score, depth, LOWER, ply);
-                    if !in_check && m & CAPTURE == 0 && score > eval {
-                        self.update_corr(pos, raw, score, depth);
-                    }
                 }
                 if m & CAPTURE == 0 {
                     self.update_quiet(pos, m, depth, p, &quiets[..nq]);
@@ -465,9 +436,6 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         if excluded == 0 {
             let bound = if alpha > alpha_orig { EXACT } else { UPPER };
             self.store(pos.hash, best, alpha, depth, bound, ply);
-            if !in_check && best & CAPTURE == 0 && (bound == EXACT || alpha < eval) {
-                self.update_corr(pos, raw, alpha, depth);
-            }
         }
         alpha
     }

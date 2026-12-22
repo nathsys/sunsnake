@@ -24,9 +24,6 @@ pub const RAZOR_MAX_DEPTH: i32 = 2;
 pub const SEE_PRUNE_MAX_DEPTH: i32 = 4;
 pub const HARD_NODE_FACTOR: u64 = 4;
 pub const SINGULAR_MIN_DEPTH: i32 = 8;
-pub const CORR_SIZE: usize = 16384;
-pub const CORR_GRAIN: i32 = 256;
-pub const CORR_MAX_DIFF: i32 = 1024;
 
 #[inline(always)]
 pub const fn rfp_margin(depth: i32) -> i32 {
