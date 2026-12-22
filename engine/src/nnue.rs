@@ -1,6 +1,6 @@
 use sunsnake_core::*;
 
-pub const HIDDEN: usize = 128;
+pub const HIDDEN: usize = 256;
 const SCALE: i32 = 400;
 const QA: i32 = 255;
 const QB: i32 = 64;
