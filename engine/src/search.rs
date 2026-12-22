@@ -102,6 +102,7 @@ pub struct Search<'a, 'b, H: Host> {
     killers: [[Move; 2]; MAX_PLY as usize],
     his_heur: QuietHistory,
     node_limit: u64,
+    excluded: [Move; MAX_PLY as usize],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -126,6 +127,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             killers: [[0u16; 2]; MAX_PLY as usize],
             his_heur: [[[0i16; 64]; 6]; 2],
             node_limit: u64::MAX,
+            excluded: [0; MAX_PLY as usize],
         }
     }
 
@@ -254,6 +256,29 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         -self.negamax(&child, accs, depth - 1 - null_reduction(depth), -beta, -beta + 1, ply + 1) >= beta
     }
 
+    /// Whether the TT move is the only good move, searching the others at reduced depth below its score.
+    fn singular(&mut self, pos: &Position, accs: &Accs, depth: i32, ply: i32, tt_move: Option<Move>) -> bool {
+        let p = ply as usize;
+        let (Some(m), Some(e)) = (tt_move, self.tt.probe(pos.hash)) else {
+            return false;
+        };
+        let tt_score = from_tt(e.score as i32, ply);
+        if depth < SINGULAR_MIN_DEPTH
+            || self.excluded[p] != 0
+            || e.mv != m
+            || (e.depth as i32) < depth - 3
+            || e.bound == UPPER
+            || tt_score.abs() >= MATE - MAX_PLY
+        {
+            return false;
+        }
+        let s_beta = tt_score - 2 * depth;
+        self.excluded[p] = m;
+        let score = self.negamax(pos, accs, (depth - 1) / 2, s_beta - 1, s_beta, ply);
+        self.excluded[p] = 0;
+        score < s_beta
+    }
+
     /// Late move reduction for a quiet move, smaller for killers and good history.
     fn reduction(&self, pos: &Position, m: Move, i: usize, depth: i32, ply: usize) -> i32 {
         let mut r = lmr_reduction(depth, i);
@@ -300,8 +325,9 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
 
         // Transposition table pruning.
         let alpha_orig = alpha;
+        let excluded = self.excluded[ply as usize];
         let (tt_move, tt_score) = self.probe_tt(pos.hash, depth, alpha, beta, ply);
-        if let Some(score) = tt_score {
+        if let (Some(score), 0) = (tt_score, excluded) {
             return score;
         }
 
@@ -320,13 +346,14 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         }
 
         // Null-move pruning, only outside PV nodes.
-        if !in_check && beta - alpha == 1 && self.null_move_cuts(pos, accs, depth, beta, ply) {
+        if !in_check && excluded == 0 && beta - alpha == 1 && self.null_move_cuts(pos, accs, depth, beta, ply) {
             return beta;
         }
 
         // Move loop.
         let p = ply as usize;
         let tt_move = tt_move.filter(|&m| is_legal_dyn(pos, m));
+        let singular = self.singular(pos, accs, depth, ply, tt_move);
         let mut picker = MovePicker::new(tt_move, self.killers[p]);
         let mut best = 0;
         let mut quiets = [0u16; 64];
@@ -339,6 +366,11 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                 }
                 break;
             };
+            if m == excluded {
+                continue;
+            }
+            // Singular extension of the TT move.
+            let depth_m = depth + (singular && Some(m) == tt_move) as i32;
             // Late move pruning.
             if depth <= LMP_MAX_DEPTH && !in_check && m & (CAPTURE | PROMOTION) == 0 && i >= lmp_limit(depth) {
                 continue;
@@ -370,7 +402,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             self.history.push(pos.hash);
             let score = if i == 0 {
                 best = m;
-                -self.negamax(&child, &next, depth - 1, -beta, -alpha, ply + 1)
+                -self.negamax(&child, &next, depth_m - 1, -beta, -alpha, ply + 1)
             } else {
                 let reduce = i >= LMR_MIN_MOVE
                     && depth >= LMR_MIN_DEPTH
@@ -378,12 +410,14 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                     && !in_check
                     && !child.in_check();
                 let r = if reduce { self.reduction(pos, m, i, depth, p) } else { 0 };
-                self.pvs(&child, &next, depth, r, alpha, beta, ply)
+                self.pvs(&child, &next, depth_m, r, alpha, beta, ply)
             };
             self.history.pop();
 
             if score >= beta {
-                self.store(pos.hash, m, score, depth, LOWER, ply);
+                if excluded == 0 {
+                    self.store(pos.hash, m, score, depth, LOWER, ply);
+                }
                 if m & CAPTURE == 0 {
                     self.update_quiet(pos, m, depth, p, &quiets[..nq]);
                 }
@@ -399,8 +433,10 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             }
         }
 
-        let bound = if alpha > alpha_orig { EXACT } else { UPPER };
-        self.store(pos.hash, best, alpha, depth, bound, ply);
+        if excluded == 0 {
+            let bound = if alpha > alpha_orig { EXACT } else { UPPER };
+            self.store(pos.hash, best, alpha, depth, bound, ply);
+        }
         alpha
     }
 

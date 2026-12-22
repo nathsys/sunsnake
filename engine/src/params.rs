@@ -23,6 +23,7 @@ pub const FUTILITY_MAX_DEPTH: i32 = 3;
 pub const RAZOR_MAX_DEPTH: i32 = 2;
 pub const SEE_PRUNE_MAX_DEPTH: i32 = 4;
 pub const HARD_NODE_FACTOR: u64 = 4;
+pub const SINGULAR_MIN_DEPTH: i32 = 8;
 
 #[inline(always)]
 pub const fn rfp_margin(depth: i32) -> i32 {

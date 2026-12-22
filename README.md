@@ -17,6 +17,7 @@ Search:
 - Reverse futility pruning
 - SEE pruning of losing captures
 - Check extension
+- Singular extension of the hash move
 - Draw detection by repetition and the 50-move rule
 
 Move ordering:
