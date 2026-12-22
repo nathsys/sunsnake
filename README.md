@@ -20,15 +20,15 @@ Search:
 - Draw detection by repetition and the 50-move rule
 
 Move ordering:
-- Hash move first
+- Hash move first, tried before any moves are generated
 - MVV-LVA for captures, with losing captures by static exchange evaluation (SEE) ordered last and skipped in quiescence search
 - Killer moves
 - History heuristic with gravity and malus
-- Lazy move picker that scores each move once
+- Staged move picker that generates and scores each group of moves only when it is reached
 
 Evaluation:
 - NNUE, a (768 -> 128)x2 -> 1 network with SCReLU, trained with [bullet](https://github.com/jw1912/bullet) on self-play data
-- Quantized i16 weights embedded in the binary, with accumulators updated incrementally from move to move
+- Quantized i16 weights embedded in the binary, with accumulators updated from the move itself, only touching the pieces that moved
 - Optional hand-crafted evaluation: tapered PeSTO piece-square tables plus Texel-tuned bishop pair, pawn structure, mobility, rook file and pawn shield terms
 
 Training data:

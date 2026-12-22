@@ -4,84 +4,172 @@ use crate::see::see_ge;
 
 pub type QuietHistory = [[[i16; 64]; 6]; 2];
 
+const TT: u8 = 0;
+const GENERATE: u8 = 1;
+const GOOD_NOISY: u8 = 2;
+const KILLERS: u8 = 3;
+const QUIETS: u8 = 4;
+const BAD_NOISY: u8 = 5;
+const DONE: u8 = 6;
+
+/// Hands out moves in stages, generating and scoring each group only when it is reached.
 pub struct MovePicker {
     moves: MoveList,
     scores: [i32; MAX_MOVES],
+    stage: u8,
+    tt_move: Move,
+    killers: [Move; 2],
+    captures_only: bool,
     next: usize,
-    min_score: i32,
+    good_end: usize,
+    noisy_end: usize,
+    len: usize,
 }
 
 impl MovePicker {
-    /// Scores every move once, with the TT move first.
-    pub fn new(
-        moves: MoveList,
-        pos: &Position,
-        tt_move: Option<Move>,
-        killers: Option<&[Move; 2]>,
-        his: &QuietHistory,
-    ) -> Self {
-        let mut scores = [0; MAX_MOVES];
-        for (i, &m) in moves.iter().enumerate() {
-            scores[i] = if Some(m) == tt_move { i32::MAX } else { move_score(pos, m, killers, his) };
+    /// Picker for all moves, with a TT move that must already be legal.
+    #[inline(always)]
+    pub fn new(tt_move: Option<Move>, killers: [Move; 2]) -> Self {
+        let tt_move = tt_move.unwrap_or(0);
+        Self {
+            moves: MoveList::default(),
+            scores: [0; MAX_MOVES],
+            stage: if tt_move != 0 { TT } else { GENERATE },
+            tt_move,
+            killers,
+            captures_only: false,
+            next: 0,
+            good_end: 0,
+            noisy_end: 0,
+            len: 0,
         }
-        Self { moves, scores, next: 0, min_score: i32::MIN }
     }
 
-    /// Stops before the first losing capture.
-    pub fn skip_bad_captures(mut self) -> Self {
-        self.min_score = 0;
-        self
+    /// Picker for good captures and promotions only.
+    #[inline(always)]
+    pub fn captures() -> Self {
+        let mut picker = Self::new(None, [0; 2]);
+        picker.captures_only = true;
+        picker
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.moves.is_empty()
-    }
-}
-
-impl Iterator for MovePicker {
-    type Item = Move;
-
-    fn next(&mut self) -> Option<Move> {
-        if self.next == self.moves.len() {
-            return None;
-        }
-        let mut best = self.next;
-        for i in self.next + 1..self.moves.len() {
+    /// Index of the best scored move in a range.
+    fn best(&self, start: usize, end: usize) -> usize {
+        let mut best = start;
+        for i in start + 1..end {
             if self.scores[i] > self.scores[best] {
                 best = i;
             }
         }
-        if self.scores[best] < self.min_score {
-            return None;
-        }
-        self.moves.swap(self.next, best);
-        self.scores.swap(self.next, best);
+        best
+    }
+
+    /// Moves the move at i to the front of the remaining range and returns it.
+    fn take(&mut self, i: usize) -> Move {
+        self.moves.swap(self.next, i);
+        self.scores.swap(self.next, i);
         self.next += 1;
-        Some(self.moves[self.next - 1])
+        self.moves[self.next - 1]
+    }
+
+    /// Generates the moves, putting captures and promotions in front, without the TT move.
+    fn generate(&mut self, pos: &Position) {
+        generate_into(pos, &mut self.moves, self.captures_only);
+        let mut len = self.moves.len();
+        let mut noisy = 0;
+        let mut i = 0;
+        while i < len {
+            let m = self.moves[i];
+            if m == self.tt_move {
+                len -= 1;
+                self.moves.swap(i, len);
+            } else if m & (CAPTURE | PROMOTION) != 0 {
+                self.moves.swap(i, noisy);
+                self.scores[noisy] = noisy_score(pos, m);
+                noisy += 1;
+                i += 1;
+            } else {
+                i += 1;
+            }
+        }
+        (self.good_end, self.noisy_end, self.len) = (noisy, noisy, len);
+    }
+
+    /// Returns the next move, or None when every move has been handed out.
+    pub fn next(&mut self, pos: &Position, his: &QuietHistory) -> Option<Move> {
+        loop {
+            match self.stage {
+                TT => {
+                    self.stage = GENERATE;
+                    return Some(self.tt_move);
+                }
+                GENERATE => {
+                    self.generate(pos);
+                    self.stage = GOOD_NOISY;
+                }
+                GOOD_NOISY => {
+                    if self.next == self.good_end {
+                        self.stage = if self.captures_only { DONE } else { KILLERS };
+                        self.next = self.noisy_end;
+                        continue;
+                    }
+                    let i = self.best(self.next, self.good_end);
+                    let m = self.moves[i];
+                    if m & CAPTURE != 0 && !see_ge(pos, m, 0) {
+                        self.good_end -= 1;
+                        self.moves.swap(i, self.good_end);
+                        self.scores.swap(i, self.good_end);
+                        continue;
+                    }
+                    return Some(self.take(i));
+                }
+                KILLERS => {
+                    for k in 0..2 {
+                        let killer = self.killers[k];
+                        self.killers[k] = 0;
+                        if killer == 0 || killer == self.tt_move {
+                            continue;
+                        }
+                        if let Some(i) = (self.next..self.len).find(|&i| self.moves[i] == killer) {
+                            return Some(self.take(i));
+                        }
+                    }
+                    for i in self.next..self.len {
+                        let (from, to, _) = decode(self.moves[i]);
+                        self.scores[i] = his[pos.player as usize][pos.piece_on(from)][to] as i32;
+                    }
+                    self.stage = QUIETS;
+                }
+                QUIETS => {
+                    if self.next == self.len {
+                        self.stage = BAD_NOISY;
+                        self.next = self.good_end;
+                        continue;
+                    }
+                    let i = self.best(self.next, self.len);
+                    return Some(self.take(i));
+                }
+                BAD_NOISY => {
+                    if self.next == self.noisy_end {
+                        self.stage = DONE;
+                        continue;
+                    }
+                    let i = self.best(self.next, self.noisy_end);
+                    return Some(self.take(i));
+                }
+                _ => return None,
+            }
+        }
     }
 }
 
-/// Scores a move, used to sort a move list on which moves are more likely to be good moves.
+/// Orders captures by victim then attacker, and promotions by piece.
 #[inline(always)]
-pub fn move_score(pos: &Position, m: Move, killers: Option<&[Move; 2]>, his: &QuietHistory) -> i32 {
+fn noisy_score(pos: &Position, m: Move) -> i32 {
     let (from, to, flag) = decode(m);
     if flag & CAPTURE == 0 {
-        if flag & PROMOTION != 0 {
-            return 100_000 + (flag - PROMOTION) as i32;
-        }
-        // Killer moves.
-        if let Some(k) = killers {
-            if m == k[0] {
-                return 90_000;
-            }
-            if m == k[1] {
-                return 80_000;
-            }
-        }
-        // Between 0 and ~32k.
-        return his[pos.player as usize][pos.piece_on(from)][to] as i32;
+        return (flag - PROMOTION) as i32;
     }
     let to_piece = if flag == EP_CAPTURE { PAWN } else { pos.piece_on(to) };
-    let mvv_lva = (to_piece * 8) as i32 - pos.piece_on(from) as i32;
-    if see_ge(pos, m, 0) { 100_000 + mvv_lva } else { -100_000 + mvv_lva }
+    (to_piece * 8) as i32 - pos.piece_on(from) as i32
 }

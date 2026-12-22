@@ -1,12 +1,12 @@
-use sunsnake::picker::{MovePicker, move_score};
+use sunsnake::picker::{MovePicker, QuietHistory};
 use sunsnake::see::see_ge;
 use sunsnake_core::*;
 
 const KIWIPETE: &str = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
 
-fn pick_all(picker: MovePicker) -> ([Move; MAX_MOVES], usize) {
+fn pick_all(mut picker: MovePicker, pos: &Position, his: &QuietHistory) -> ([Move; MAX_MOVES], usize) {
     let (mut picked, mut n) = ([0; MAX_MOVES], 0);
-    for m in picker {
+    while let Some(m) = picker.next(pos, his) {
         picked[n] = m;
         n += 1;
     }
@@ -18,8 +18,7 @@ fn picker_returns_every_move_once() {
     let pos = Position::from_fen(KIWIPETE).unwrap();
     let moves = generate_moves_dyn(&pos);
     let his = [[[0; 64]; 6]; 2];
-    let picker = MovePicker::new(generate_moves_dyn(&pos), &pos, None, None, &his);
-    let (picked, n) = pick_all(picker);
+    let (picked, n) = pick_all(MovePicker::new(None, [0; 2]), &pos, &his);
     assert_eq!(n, moves.len());
     for &m in moves.iter() {
         assert_eq!(picked[..n].iter().filter(|&&p| p == m).count(), 1);
@@ -38,8 +37,7 @@ fn picker_orders_tt_move_good_captures_killers_history_then_bad_captures() {
     let (from, to, _) = decode(hist);
     his[pos.player as usize][pos.piece_on(from)][to] = 500;
 
-    let picker = MovePicker::new(generate_moves_dyn(&pos), &pos, tt_move, Some(&killers), &his);
-    let (picked, n) = pick_all(picker);
+    let (picked, n) = pick_all(MovePicker::new(tt_move, killers), &pos, &his);
     assert_eq!(Some(picked[0]), tt_move);
     let good = |m: Move| m & CAPTURE != 0 && see_ge(&pos, m, 0);
     let bad = |m: Move| m & CAPTURE != 0 && !see_ge(&pos, m, 0);
@@ -50,17 +48,13 @@ fn picker_orders_tt_move_good_captures_killers_history_then_bad_captures() {
     assert_eq!(picked[n_good + 2], k1);
     assert_eq!(picked[n_good + 3], hist);
     assert!(picked[n - n_bad..n].iter().all(|&m| bad(m)));
-    for w in picked[1..n].windows(2) {
-        assert!(move_score(&pos, w[0], Some(&killers), &his) >= move_score(&pos, w[1], Some(&killers), &his));
-    }
 }
 
 #[test]
 fn skipping_bad_captures_returns_only_good_ones() {
     let pos = Position::from_fen(KIWIPETE).unwrap();
     let his = [[[0; 64]; 6]; 2];
-    let picker = MovePicker::new(generate_captures_dyn(&pos), &pos, None, None, &his).skip_bad_captures();
-    let (picked, n) = pick_all(picker);
+    let (picked, n) = pick_all(MovePicker::captures(), &pos, &his);
     let good = generate_captures_dyn(&pos).iter().filter(|&&m| see_ge(&pos, m, 0)).count();
     assert_eq!(n, good);
     assert!(picked[..n].iter().all(|&m| see_ge(&pos, m, 0)));

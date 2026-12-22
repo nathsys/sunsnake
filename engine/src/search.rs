@@ -29,12 +29,8 @@ fn root_accs(pos: &Position) -> Accs {
 
 /// Returns the accumulators of a child position.
 #[cfg(feature = "nnue")]
-fn child_accs(parent: &Position, child: &Position, accs: &Accs) -> Accs {
-    let mut next = *accs;
-    for (color, acc) in next.iter_mut().enumerate() {
-        acc.update(&NET, parent, child, color);
-    }
-    next
+fn child_accs(parent: &Position, m: Move, accs: &Accs) -> Accs {
+    nnue::after_move(&NET, parent, m, accs)
 }
 
 /// Returns the network evaluation for the side to move.
@@ -50,7 +46,7 @@ fn root_accs(_: &Position) -> Accs {
 }
 
 #[cfg(not(feature = "nnue"))]
-fn child_accs(_: &Position, _: &Position, _: &Accs) -> Accs {
+fn child_accs(_: &Position, _: Move, _: &Accs) -> Accs {
     Accs
 }
 
@@ -214,11 +210,11 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         } else if stand_pat > alpha {
             alpha = stand_pat;
         }
-        let picker = MovePicker::new(generate_captures_dyn(pos), pos, None, None, &self.his_heur).skip_bad_captures();
-        for cap in picker {
+        let mut picker = MovePicker::captures();
+        while let Some(cap) = picker.next(pos, &self.his_heur) {
             let mut child = *pos;
             make_move_dyn(&mut child, cap);
-            let next = child_accs(pos, &child, accs);
+            let next = child_accs(pos, cap, accs);
             let score = -self.quiesce(&child, &next, -beta, -alpha);
             if score >= beta {
                 return score;
@@ -330,15 +326,19 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
 
         // Move loop.
         let p = ply as usize;
-        let picker = MovePicker::new(generate_moves_dyn(pos), pos, tt_move, Some(&self.killers[p]), &self.his_heur);
-        if picker.is_empty() {
-            return if in_check { -MATE + ply } else { 0 };
-        }
+        let tt_move = tt_move.filter(|&m| is_legal_dyn(pos, m));
+        let mut picker = MovePicker::new(tt_move, self.killers[p]);
         let mut best = 0;
         let mut quiets = [0u16; 64];
         let mut nq = 0;
 
-        for (i, m) in picker.enumerate() {
+        for i in 0usize.. {
+            let Some(m) = picker.next(pos, &self.his_heur) else {
+                if i == 0 {
+                    return if in_check { -MATE + ply } else { 0 };
+                }
+                break;
+            };
             // Late move pruning.
             if depth <= LMP_MAX_DEPTH && !in_check && m & (CAPTURE | PROMOTION) == 0 && i >= lmp_limit(depth) {
                 continue;
@@ -366,7 +366,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
 
             let mut child = *pos;
             make_move_dyn(&mut child, m);
-            let next = child_accs(pos, &child, accs);
+            let next = child_accs(pos, m, accs);
             self.history.push(pos.hash);
             let score = if i == 0 {
                 best = m;
@@ -415,11 +415,12 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         beta: i32,
     ) -> Option<(Move, i32)> {
         let mut ret = None;
-        let picker = MovePicker::new(generate_moves_dyn(pos), pos, prev_best, None, &self.his_heur);
-        for (i, m) in picker.enumerate() {
+        let mut picker = MovePicker::new(prev_best, [0; 2]);
+        for i in 0usize.. {
+            let Some(m) = picker.next(pos, &self.his_heur) else { break };
             let mut child = *pos;
             make_move_dyn(&mut child, m);
-            let next = child_accs(pos, &child, accs);
+            let next = child_accs(pos, m, accs);
             self.history.push(pos.hash);
             let score = if i == 0 {
                 -self.negamax(&child, &next, depth - 1, -beta, -alpha, 1)

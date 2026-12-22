@@ -1,5 +1,5 @@
 #![cfg(feature = "nnue")]
-use sunsnake::nnue::{Accumulator, Network, evaluate, feature};
+use sunsnake::nnue::{Accumulator, Network, after_move, evaluate, feature};
 use sunsnake_core::*;
 
 const KIWIPETE: &str = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
@@ -37,10 +37,8 @@ fn check_updates(net: &Network, pos: &Position, depth: u32) {
     for &m in generate_moves_dyn(pos).iter() {
         let mut child = *pos;
         make_move_dyn(&mut child, m);
-        for (side, &acc) in parent.iter().enumerate() {
-            let mut acc = acc;
-            acc.update(net, pos, &child, side);
-            assert_eq!(acc, Accumulator::refresh(net, &child, side), "move {m} side {side}");
+        for (side, acc) in after_move(net, pos, m, &parent).iter().enumerate() {
+            assert_eq!(*acc, Accumulator::refresh(net, &child, side), "move {m} side {side}");
         }
         check_updates(net, &child, depth - 1);
     }

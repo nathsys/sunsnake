@@ -66,17 +66,63 @@ impl Accumulator {
         }
     }
 
-    /// Updates the accumulator from the parent to the child position.
-    pub fn update(&mut self, net: &Network, parent: &Position, child: &Position, perspective: usize) {
-        for color in 0..2 {
-            for piece in 0..6 {
-                let old = parent.pieces[piece] & parent.color[color];
-                let new = child.pieces[piece] & child.color[color];
-                bits(old & !new).for_each(|s| self.sub(net, feature(perspective, color, piece, s)));
-                bits(new & !old).for_each(|s| self.add(net, feature(perspective, color, piece, s)));
-            }
+    /// Returns this accumulator with one feature added and one subtracted.
+    #[inline(always)]
+    fn add_sub(&self, net: &Network, add: usize, sub: usize) -> Self {
+        let (a, s) = (&net.feature_weights[add].vals, &net.feature_weights[sub].vals);
+        let mut vals = [0; HIDDEN];
+        for i in 0..HIDDEN {
+            vals[i] = self.vals[i] + a[i] - s[i];
         }
+        Self { vals }
     }
+
+    /// Returns this accumulator with one feature added and two subtracted.
+    #[inline(always)]
+    fn add_sub_sub(&self, net: &Network, add: usize, sub1: usize, sub2: usize) -> Self {
+        let (a, s1, s2) =
+            (&net.feature_weights[add].vals, &net.feature_weights[sub1].vals, &net.feature_weights[sub2].vals);
+        let mut vals = [0; HIDDEN];
+        for i in 0..HIDDEN {
+            vals[i] = self.vals[i] + a[i] - s1[i] - s2[i];
+        }
+        Self { vals }
+    }
+
+    /// Returns this accumulator with two features added and two subtracted.
+    #[inline(always)]
+    fn add2_sub2(&self, net: &Network, add: [usize; 2], sub: [usize; 2]) -> Self {
+        self.add_sub(net, add[0], sub[0]).add_sub(net, add[1], sub[1])
+    }
+}
+
+/// Returns both accumulators after a move, from the parent position.
+pub fn after_move(net: &Network, pos: &Position, m: Move, accs: &[Accumulator; 2]) -> [Accumulator; 2] {
+    let (from, to, flag) = decode(m);
+    let us = pos.player as usize;
+    let moved = pos.piece_on(from);
+    let placed = if flag & PROMOTION != 0 { KNIGHT + (flag & 3) as usize } else { moved };
+    let captured = match flag {
+        EP_CAPTURE => Some((PAWN, if us == 0 { to - 8 } else { to + 8 })),
+        _ if flag & CAPTURE != 0 => Some((pos.piece_on(to), to)),
+        _ => None,
+    };
+    let back = RANK_8_OFFSET * us;
+    let rook = match flag {
+        CASTLE_K => Some((back + H1, back + F1)),
+        CASTLE_Q => Some((back + A1, back + D1)),
+        _ => None,
+    };
+    core::array::from_fn(|p| {
+        let (add, sub) = (feature(p, us, placed, to), feature(p, us, moved, from));
+        match (captured, rook) {
+            (Some((piece, s)), _) => accs[p].add_sub_sub(net, add, sub, feature(p, us ^ 1, piece, s)),
+            (_, Some((rf, rt))) => {
+                accs[p].add2_sub2(net, [add, feature(p, us, ROOK, rt)], [sub, feature(p, us, ROOK, rf)])
+            }
+            _ => accs[p].add_sub(net, add, sub),
+        }
+    })
 }
 
 /// Returns the evaluation for the side to move.

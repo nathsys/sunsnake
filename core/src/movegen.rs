@@ -54,6 +54,12 @@ impl Sink for MoveList {
     }
 }
 
+impl Default for MoveList {
+    fn default() -> Self {
+        Self { moves: [0; MAX_MOVES], len: 0 }
+    }
+}
+
 /// For when we only want to count moves (perft test).
 impl Sink for usize {
     #[inline(always)]
@@ -187,6 +193,73 @@ pub fn generate_captures<P: Side>(p: &Position) -> MoveList {
 #[inline(always)]
 pub fn generate_captures_dyn(p: &Position) -> MoveList {
     if p.player == Player::White { generate_captures::<White>(p) } else { generate_captures::<Black>(p) }
+}
+
+/// Generates moves into an existing list, only captures and promotions if asked.
+pub fn generate_into(p: &Position, list: &mut MoveList, captures_only: bool) {
+    list.len = 0;
+    let quiet = if captures_only { 0 } else { !0 };
+    if p.player == Player::White { generate::<White>(p, list, quiet) } else { generate::<Black>(p, list, quiet) }
+}
+
+/// Returns whether a move, such as one from the TT, is legal in this position.
+pub fn is_legal<P: Side>(p: &Position, m: Move) -> bool {
+    let (from, to, flag) = decode(m);
+    let (own, enemy) = (p.color[P::C], p.color[P::C ^ 1]);
+    if own >> from & 1 == 0 || own >> to & 1 != 0 || p.pieces[KING] >> to & 1 != 0 {
+        return false;
+    }
+    let moved = p.piece_on(from);
+    let capture = enemy >> to & 1 != 0;
+    if flag == CASTLE_K || flag == CASTLE_Q {
+        let mut list = MoveList::default();
+        let k = p.pieces_of(P::C)[KING].trailing_zeros() as Square;
+        if moved != KING || p.attacked::<P>(k, p.occ) {
+            return false;
+        }
+        castling::<P>(p, &mut list);
+        return list.contains(&m);
+    }
+    let ok = if moved == PAWN {
+        let promo = relative_rank::<P>(7) >> to & 1 != 0;
+        let push = (from as isize + P::UP) as Square;
+        match flag {
+            EP_CAPTURE => p.ep_square() == Some(to) && pawn_attacks::<P>(1 << from) >> to & 1 != 0,
+            DOUBLE_PUSH => {
+                relative_rank::<P>(1) >> from & 1 != 0
+                    && p.occ >> push & 1 == 0
+                    && to == (push as isize + P::UP) as Square
+                    && p.occ >> to & 1 == 0
+            }
+            _ if flag & PROMOTION != 0 || flag == QUIET || flag == CAPTURE => {
+                let attack = pawn_attacks::<P>(1 << from) >> to & 1 != 0 && capture;
+                let step = to == push && p.occ >> to & 1 == 0;
+                promo == (flag & PROMOTION != 0) && if flag & CAPTURE != 0 { attack } else { step }
+            }
+            _ => false,
+        }
+    } else {
+        let reach = match moved {
+            KNIGHT => knight_attacks(from),
+            BISHOP => bishop_attacks(from, p.occ),
+            ROOK => rook_attacks(from, p.occ),
+            QUEEN => bishop_attacks(from, p.occ) | rook_attacks(from, p.occ),
+            _ => king_attacks(from),
+        };
+        (flag == QUIET || flag == CAPTURE) && reach >> to & 1 != 0
+    };
+    if !ok || (flag & CAPTURE != 0 && flag != EP_CAPTURE) != capture {
+        return false;
+    }
+    let mut child = *p;
+    make_move::<P>(&mut child, m);
+    let k = child.pieces_of(P::C)[KING].trailing_zeros() as Square;
+    !child.attacked::<P>(k, child.occ)
+}
+
+/// Returns whether a move is legal for the side to move.
+pub fn is_legal_dyn(p: &Position, m: Move) -> bool {
+    if p.player == Player::White { is_legal::<White>(p, m) } else { is_legal::<Black>(p, m) }
 }
 
 /// Returns the amount of possible moves in the current position.
