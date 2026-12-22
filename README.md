@@ -30,6 +30,7 @@ Move ordering:
 Evaluation:
 - NNUE, a (768 -> 256)x2 -> 1 network with SCReLU, trained with [bullet](https://github.com/jw1912/bullet) on self-play data
 - Quantized i16 weights embedded in the binary, with accumulators updated from the move itself, only touching the pieces that moved
+- Correction history that adjusts the static eval by what search found for the same pawn structure
 - Optional hand-crafted evaluation: tapered PeSTO piece-square tables plus Texel-tuned bishop pair, pawn structure, mobility, rook file and pawn shield terms
 
 Training data:
