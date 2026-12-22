@@ -38,6 +38,7 @@ Training data:
 Engine:
 - `no_std` and allocation-free, with all I/O and timing behind a host trait
 - UCI protocol with mate scores
+- Pondering on the opponent's time, with the expected reply taken from the hash table
 - Time management with soft and hard limits, scaled by best-move stability
 
 ## Building

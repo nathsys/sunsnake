@@ -103,6 +103,8 @@ pub struct Search<'a, 'b, H: Host> {
     his_heur: QuietHistory,
     node_limit: u64,
     excluded: [Move; MAX_PLY as usize],
+    pondering: bool,
+    ponder_limits: Limits,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -128,12 +130,22 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             his_heur: [[[0i16; 64]; 6]; 2],
             node_limit: u64::MAX,
             excluded: [0; MAX_PLY as usize],
+            pondering: false,
+            ponder_limits: Limits { soft: u32::MAX, hard: u32::MAX },
         }
     }
 
     /// Stops deepening after this many nodes, and aborts at a multiple of it.
     pub fn with_node_limit(mut self, nodes: u64) -> Self {
         self.node_limit = nodes;
+        self
+    }
+
+    /// Searches without limits until ponderhit, then switches to the real budget.
+    pub fn pondering(mut self) -> Self {
+        self.ponder_limits = self.limits;
+        self.limits = Limits { soft: u32::MAX, hard: u32::MAX };
+        self.pondering = true;
         self
     }
 
@@ -144,20 +156,44 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         self.tt.store(hash, Entry::new(mv, to_tt(score, ply) as i16, depth as i8, bound));
     }
 
+    /// Handles a command that arrives during the search.
+    fn handle_command(&mut self, cmd: &str) {
+        match cmd.trim() {
+            "stop" => {
+                self.limits.hard = 0;
+                self.pondering = false;
+            }
+            "quit" => {
+                self.limits.hard = 0;
+                self.quit = true;
+            }
+            "isready" => {
+                let _ = writeln!(self.host, "readyok");
+            }
+            "ponderhit" => {
+                self.limits = self.ponder_limits;
+                self.start = self.host.now_ms();
+                self.pondering = false;
+            }
+            _ => {}
+        }
+    }
+
+    /// Blocks until ponderhit, stop or quit when the search ended while pondering.
+    fn wait_for_ponder_end(&mut self) {
+        let mut buf = [0u8; 16];
+        while self.pondering && !self.quit {
+            let Some(n) = self.host.wait_line(&mut buf) else {
+                return;
+            };
+            self.handle_command(core::str::from_utf8(&buf[..n]).unwrap_or(""));
+        }
+    }
+
     fn check_stop(&mut self) -> bool {
         let mut buf = [0u8; 16];
         if let Some(n) = self.host.read_line(&mut buf) {
-            match core::str::from_utf8(&buf[..n]).unwrap_or("").trim() {
-                "stop" => self.limits.hard = 0,
-                "quit" => {
-                    self.limits.hard = 0;
-                    self.quit = true;
-                }
-                "isready" => {
-                    let _ = writeln!(self.host, "readyok");
-                }
-                _ => {}
-            }
+            self.handle_command(core::str::from_utf8(&buf[..n]).unwrap_or(""));
         }
         if !self.one_depth_done {
             return false;
@@ -515,6 +551,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                 break;
             }
         }
+        self.wait_for_ponder_end();
         (best, self.quit)
     }
 }

@@ -2,7 +2,7 @@ use crate::params::{hard_limit, soft_limit};
 use crate::search::{Limits, Search};
 use crate::tt::{Entry, Tt};
 use crate::{Host, history::History};
-use sunsnake_core::{Move, Position, make_move_dyn, move_to_string, parse_move};
+use sunsnake_core::{Move, Position, is_legal_dyn, make_move_dyn, move_to_string, parse_move};
 
 const BUFFSIZE: usize = 8192;
 
@@ -74,6 +74,7 @@ fn go<H: Host>(host: &mut H, game: &mut Game, args: &str) -> (Option<Move>, bool
     let num = |w: &mut core::str::SplitAsciiWhitespace| {
         w.next()?.parse::<i64>().ok().map(|v| v.clamp(0, u32::MAX as i64) as u32)
     };
+    let mut ponder = false;
 
     while let Some(w) = words.next() {
         match w {
@@ -83,14 +84,25 @@ fn go<H: Host>(host: &mut H, game: &mut Game, args: &str) -> (Option<Move>, bool
             "btime" => time[1] = num(&mut words),
             "winc" => inc[0] = num(&mut words).unwrap_or(0),
             "binc" => inc[1] = num(&mut words).unwrap_or(0),
+            "ponder" => ponder = true,
             _ => {}
         }
     }
 
     let me = game.pos.player as usize;
     let budget = time_budget(movetime, time[me], inc[me]);
-    let (best, quit) = Search::new(host, &mut game.history, &mut game.tt, budget).search(&game.pos, depth);
+    let search = Search::new(host, &mut game.history, &mut game.tt, budget);
+    let mut search = if ponder { search.pondering() } else { search };
+    let (best, quit) = search.search(&game.pos, depth);
     (best.map(|(m, _)| m), quit)
+}
+
+/// Expected reply to m from the hash table, if it is legal.
+fn ponder_move(pos: &Position, m: Move, tt: &Tt) -> Option<Move> {
+    let mut child = *pos;
+    make_move_dyn(&mut child, m);
+    let reply = tt.probe(child.hash)?.mv;
+    is_legal_dyn(&child, reply).then_some(reply)
 }
 
 /// Process an input line.
@@ -109,7 +121,10 @@ pub fn process<H: Host>(line: &str, host: &mut H, game: &mut Game) -> bool {
         "go" => {
             let (m, quit) = go(host, game, rest);
             let ok = match m {
-                Some(m) => writeln!(host, "bestmove {}", move_to_string(m)),
+                Some(m) => match ponder_move(&game.pos, m, &game.tt) {
+                    Some(p) => writeln!(host, "bestmove {} ponder {}", move_to_string(m), move_to_string(p)),
+                    None => writeln!(host, "bestmove {}", move_to_string(m)),
+                },
                 None => writeln!(host, "bestmove 0000"),
             };
             // If quit is true, exit.

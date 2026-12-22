@@ -144,6 +144,54 @@ fn quit_during_go_exits() {
     assert!(host.out.contains("bestmove "), "bestmove must still be printed");
 }
 
+/// The ponder move is a legal reply to the best move.
+#[test]
+fn ponder_move_is_legal_reply() {
+    let mut buf = vec![Entry::default(); 1 << 16];
+    let mut game = Game { tt: Tt::new(&mut buf), ..Default::default() };
+    let out = send(&["position startpos moves e2e4", "go depth 6"], &mut game);
+    let line = out.lines().find(|l| l.starts_with("bestmove ")).expect("no bestmove line");
+    let mut words = line.split_whitespace().skip(1);
+    let best = parse_move(&game.pos, words.next().unwrap()).expect("best move should be legal");
+    assert_eq!(words.next(), Some("ponder"), "{line}");
+    let mut child = game.pos;
+    make_move_dyn(&mut child, best);
+    let reply = words.next().expect("no ponder move");
+    assert!(parse_move(&child, reply).is_some(), "{reply} is not legal in {line}");
+}
+
+/// A ponder search that finishes early waits for ponderhit before answering.
+#[test]
+fn ponder_waits_for_ponderhit() {
+    let mut game = Game::default();
+    let mut host = Mock::with_input(&["isready", "ponderhit"]);
+    process("go ponder depth 3", &mut host, &mut game);
+    assert!(host.input.is_empty(), "ponderhit was never read");
+    let ready = host.out.find("readyok").expect("isready not answered while pondering");
+    let best = host.out.find("bestmove ").expect("no bestmove line");
+    assert!(ready < best, "bestmove came before ponderhit");
+    assert_eq!(host.out.matches("bestmove ").count(), 1);
+}
+
+/// Stop ends a ponder search with one bestmove.
+#[test]
+fn stop_ends_ponder() {
+    let mut game = Game::default();
+    let mut host = Mock::with_input(&["stop"]);
+    process("go ponder depth 3", &mut host, &mut game);
+    assert!(host.input.is_empty(), "stop was never read");
+    assert_eq!(host.out.matches("bestmove ").count(), 1);
+}
+
+/// After ponderhit the normal time budget ends the search.
+#[test]
+fn ponderhit_uses_time_budget() {
+    let mut game = Game::default();
+    let mut host = Mock::with_input(&["ponderhit"]);
+    process("go ponder wtime 1000 btime 1000", &mut host, &mut game);
+    assert_eq!(host.out.matches("bestmove ").count(), 1);
+}
+
 #[test]
 fn go_movetime_returns_legal_move() {
     let mut game = Game::default();
