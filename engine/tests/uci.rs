@@ -2,7 +2,7 @@ mod common;
 use common::{Mock, parse_score};
 use sunsnake::search::{Limits, MATE};
 use sunsnake::tt::{Entry, Tt};
-use sunsnake::uci::{Game, MOVE_OVERHEAD, process, run, time_budget};
+use sunsnake::uci::{Game, MOVE_OVERHEAD, Options, process, run, time_budget};
 use sunsnake_core::*;
 
 fn send(lines: &[&str], game: &mut Game) -> String {
@@ -20,7 +20,10 @@ fn fen(s: &str) -> Position {
 #[test]
 fn handshake() {
     let mut game = Game::default();
-    assert_eq!(send(&["uci"], &mut game), "id name Sunsnake\nid author nathsys\nuciok\n");
+    assert_eq!(
+        send(&["uci"], &mut game),
+        "id name Sunsnake\nid author nathsys\noption name Hash type spin default 16 min 1 max 65536\nuciok\n"
+    );
     assert_eq!(send(&["isready"], &mut game), "readyok\n");
 }
 
@@ -277,8 +280,37 @@ fn finds_zugzwang_mate() {
 #[test]
 fn run_exits_when_input_closes() {
     let mut host = Mock::with_input(&["uci", "isready"]);
-    run(&mut host, &mut []);
+    assert!(!run(&mut host, &mut [], &mut Options::default()));
     assert!(host.out.ends_with("readyok\n"));
+}
+
+/// A new hash size ends the loop so the host can reallocate the table.
+#[test]
+fn setoption_hash_asks_for_a_new_table() {
+    let mut host = Mock::with_input(&["setoption name Hash value 64", "isready"]);
+    let mut options = Options::default();
+    assert!(run(&mut host, &mut [], &mut options));
+    assert_eq!(options.hash_mb, 64);
+    assert_eq!(host.input, ["isready"], "the loop should stop right after setoption");
+}
+
+/// Setting the current size again keeps the table.
+#[test]
+fn setoption_same_hash_keeps_table() {
+    let mut host = Mock::with_input(&["setoption name Hash value 16", "isready"]);
+    let mut options = Options::default();
+    assert!(!run(&mut host, &mut [], &mut options));
+    assert_eq!(options.hash_mb, 16);
+    assert!(host.out.ends_with("readyok\n"));
+}
+
+/// Out of range hash sizes are clamped and other options are ignored.
+#[test]
+fn setoption_clamps_and_ignores_unknown() {
+    let mut host = Mock::with_input(&["setoption name Ponder value true", "setoption name hash value 0"]);
+    let mut options = Options::default();
+    assert!(run(&mut host, &mut [], &mut options));
+    assert_eq!(options.hash_mb, 1);
 }
 
 #[test]

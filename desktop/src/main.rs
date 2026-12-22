@@ -5,6 +5,7 @@ use std::io::{self, BufRead, Write as _};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Instant;
 use sunsnake::tt::Entry;
+use sunsnake::uci::Options;
 use sunsnake::{Host, uci};
 
 struct Desktop {
@@ -65,6 +66,12 @@ fn main() {
             }
         }
     });
-    let mut tt = vec![Entry::default(); 1 << 20];
-    uci::run(&mut Desktop { rx, start: Instant::now() }, &mut tt);
+    let mut host = Desktop { rx, start: Instant::now() };
+    let mut options = Options::default();
+    loop {
+        let mut tt = vec![Entry::default(); (options.hash_mb << 20) / size_of::<Entry>()];
+        if !uci::run(&mut host, &mut tt, &mut options) {
+            break;
+        }
+    }
 }

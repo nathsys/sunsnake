@@ -5,6 +5,20 @@ use crate::{Host, history::History};
 use sunsnake_core::{Move, Position, is_legal_dyn, make_move_dyn, move_to_string, parse_move};
 
 const BUFFSIZE: usize = 8192;
+pub const DEFAULT_HASH_MB: usize = 16;
+pub const MAX_HASH_MB: usize = 65536;
+
+/// Settings from setoption that the host keeps when it reallocates the hash table.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Options {
+    pub hash_mb: usize,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self { hash_mb: DEFAULT_HASH_MB }
+    }
+}
 
 /// Position and history of the game.
 #[derive(Default)]
@@ -12,6 +26,9 @@ pub struct Game<'a> {
     pub pos: Position,
     pub history: History,
     pub tt: Tt<'a>,
+    pub options: Options,
+    /// Set when the hash size changed and the table must be reallocated.
+    pub resize: bool,
 }
 
 impl<'a> Game<'a> {
@@ -105,6 +122,17 @@ fn ponder_move(pos: &Position, m: Move, tt: &Tt) -> Option<Move> {
     is_legal_dyn(&child, reply).then_some(reply)
 }
 
+/// Applies a setoption command of the form name <id> value <x>.
+fn set_option(args: &str, game: &mut Game) {
+    let Some((name, value)) = args.strip_prefix("name ").and_then(|a| a.split_once(" value ")) else { return };
+    let Ok(value) = value.trim().parse::<usize>() else { return };
+    if name.trim().eq_ignore_ascii_case("hash") {
+        let mb = value.clamp(1, MAX_HASH_MB);
+        game.resize |= mb != game.options.hash_mb;
+        game.options.hash_mb = mb;
+    }
+}
+
 /// Process an input line.
 pub fn process<H: Host>(line: &str, host: &mut H, game: &mut Game) -> bool {
     let line = line.trim();
@@ -112,9 +140,16 @@ pub fn process<H: Host>(line: &str, host: &mut H, game: &mut Game) -> bool {
     let mut reply = |s| writeln!(host, "{s}").is_ok();
     match cmd {
         "quit" => return false,
-        "uci" => return reply("id name Sunsnake\nid author nathsys\nuciok"),
+        "uci" => {
+            return writeln!(
+                host,
+                "id name Sunsnake\nid author nathsys\noption name Hash type spin default {DEFAULT_HASH_MB} min 1 max {MAX_HASH_MB}\nuciok"
+            )
+            .is_ok();
+        }
         "isready" => return reply("readyok"),
         "ucinewgame" => game.reset(),
+        "setoption" => set_option(rest, game),
         "position" => {
             process_position_cmd(rest, game);
         }
@@ -136,13 +171,20 @@ pub fn process<H: Host>(line: &str, host: &mut H, game: &mut Game) -> bool {
 }
 
 /// Loop that processes input lines.
-pub fn run<H: Host>(host: &mut H, tt: &mut [Entry]) {
+/// Returns true when the hash size changed, so the host should reallocate the table and run again.
+pub fn run<H: Host>(host: &mut H, tt: &mut [Entry], options: &mut Options) -> bool {
     let mut buf = [0u8; BUFFSIZE];
-    let mut game = Game { tt: Tt::new(tt), ..Default::default() };
+    let mut game = Game { tt: Tt::new(tt), options: *options, ..Default::default() };
     while let Some(n) = host.wait_line(&mut buf) {
         let line = core::str::from_utf8(&buf[..n]).unwrap_or("");
-        if !process(line, host, &mut game) {
-            break;
+        let keep_going = process(line, host, &mut game);
+        *options = game.options;
+        if !keep_going {
+            return false;
+        }
+        if game.resize {
+            return true;
         }
     }
+    false
 }
