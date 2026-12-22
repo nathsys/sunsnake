@@ -1,7 +1,7 @@
 mod common;
 use common::{Mock, parse_score};
 use sunsnake::search::{Limits, MATE};
-use sunsnake::tt::{Entry, Tt};
+use sunsnake::tt::{Slot, Tt};
 use sunsnake::uci::{Game, MOVE_OVERHEAD, Options, process, run, time_budget};
 use sunsnake_core::*;
 
@@ -22,7 +22,7 @@ fn handshake() {
     let mut game = Game::default();
     assert_eq!(
         send(&["uci"], &mut game),
-        "id name Sunsnake\nid author nathsys\noption name Hash type spin default 16 min 1 max 65536\nuciok\n"
+        "id name Sunsnake\nid author nathsys\noption name Hash type spin default 16 min 1 max 65536\noption name Threads type spin default 1 min 1 max 64\nuciok\n"
     );
     assert_eq!(send(&["isready"], &mut game), "readyok\n");
 }
@@ -150,8 +150,8 @@ fn quit_during_go_exits() {
 /// The ponder move is a legal reply to the best move.
 #[test]
 fn ponder_move_is_legal_reply() {
-    let mut buf = vec![Entry::default(); 1 << 16];
-    let mut game = Game { tt: Tt::new(&mut buf), ..Default::default() };
+    let buf: Vec<Slot> = (0..1 << 16).map(|_| Slot::default()).collect();
+    let mut game = Game { tt: Tt::new(&buf), ..Default::default() };
     let out = send(&["position startpos moves e2e4", "go depth 6"], &mut game);
     let line = out.lines().find(|l| l.starts_with("bestmove ")).expect("no bestmove line");
     let mut words = line.split_whitespace().skip(1);
@@ -254,8 +254,8 @@ fn last_score(out: &str) -> i32 {
 /// Mate distance stays correct when the table is reused on the next move.
 #[test]
 fn mate_distance_survives_table_reuse() {
-    let mut buf = vec![Entry::default(); 1 << 16];
-    let mut game = Game { tt: Tt::new(&mut buf), ..Default::default() };
+    let buf: Vec<Slot> = (0..1 << 16).map(|_| Slot::default()).collect();
+    let mut game = Game { tt: Tt::new(&buf), ..Default::default() };
     let start = "position fen 2r4k/6pp/8/3Q4/8/8/8/3R2K1 w - - 0 1";
 
     let out = send(&[start, "go depth 6"], &mut game);
@@ -280,7 +280,7 @@ fn finds_zugzwang_mate() {
 #[test]
 fn run_exits_when_input_closes() {
     let mut host = Mock::with_input(&["uci", "isready"]);
-    assert!(!run(&mut host, &mut [], &mut Options::default()));
+    assert!(!run(&mut host, &[], &mut Options::default()));
     assert!(host.out.ends_with("readyok\n"));
 }
 
@@ -289,7 +289,7 @@ fn run_exits_when_input_closes() {
 fn setoption_hash_asks_for_a_new_table() {
     let mut host = Mock::with_input(&["setoption name Hash value 64", "isready"]);
     let mut options = Options::default();
-    assert!(run(&mut host, &mut [], &mut options));
+    assert!(run(&mut host, &[], &mut options));
     assert_eq!(options.hash_mb, 64);
     assert_eq!(host.input, ["isready"], "the loop should stop right after setoption");
 }
@@ -299,9 +299,49 @@ fn setoption_hash_asks_for_a_new_table() {
 fn setoption_same_hash_keeps_table() {
     let mut host = Mock::with_input(&["setoption name Hash value 16", "isready"]);
     let mut options = Options::default();
-    assert!(!run(&mut host, &mut [], &mut options));
+    assert!(!run(&mut host, &[], &mut options));
     assert_eq!(options.hash_mb, 16);
     assert!(host.out.ends_with("readyok\n"));
+}
+
+/// Threads is kept without reallocating the table, clamped to the supported range.
+#[test]
+fn setoption_threads() {
+    let mut host = Mock::with_input(&["setoption name Threads value 4", "isready"]);
+    let mut options = Options::default();
+    assert!(!run(&mut host, &[], &mut options));
+    assert_eq!(options.threads, 4);
+    let mut host = Mock::with_input(&["setoption name Threads value 1000"]);
+    run(&mut host, &[], &mut options);
+    assert_eq!(options.threads, 64);
+}
+
+/// Several threads still give one legal best move and ponder move.
+#[test]
+fn go_with_threads_returns_legal_move() {
+    let buf: Vec<Slot> = (0..1 << 16).map(|_| Slot::default()).collect();
+    let mut game = Game { tt: Tt::new(&buf), ..Default::default() };
+    game.options.threads = 4;
+    let out = send(&["position startpos moves e2e4", "go depth 8"], &mut game);
+    assert_eq!(out.matches("bestmove ").count(), 1);
+    let line = out.lines().find(|l| l.starts_with("bestmove ")).unwrap();
+    let mut words = line.split_whitespace().skip(1);
+    let best = parse_move(&game.pos, words.next().unwrap()).expect("best move should be legal");
+    let mut child = game.pos;
+    make_move_dyn(&mut child, best);
+    if let (Some("ponder"), Some(reply)) = (words.next(), words.next()) {
+        assert!(parse_move(&child, reply).is_some(), "{reply} is not legal in {line}");
+    }
+}
+
+/// Helper threads stop when a pondering search ends on ponderhit.
+#[test]
+fn ponderhit_with_threads_ends() {
+    let mut game = Game::default();
+    game.options.threads = 3;
+    let mut host = Mock::with_input(&["ponderhit"]);
+    process("go ponder wtime 1000 btime 1000", &mut host, &mut game);
+    assert_eq!(host.out.matches("bestmove ").count(), 1);
 }
 
 /// Out of range hash sizes are clamped and other options are ignored.
@@ -309,7 +349,7 @@ fn setoption_same_hash_keeps_table() {
 fn setoption_clamps_and_ignores_unknown() {
     let mut host = Mock::with_input(&["setoption name Ponder value true", "setoption name hash value 0"]);
     let mut options = Options::default();
-    assert!(run(&mut host, &mut [], &mut options));
+    assert!(run(&mut host, &[], &mut options));
     assert_eq!(options.hash_mb, 1);
 }
 

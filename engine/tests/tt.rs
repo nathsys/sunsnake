@@ -6,34 +6,41 @@ fn entry(mv: u16) -> Entry {
     Entry::new(mv, -1234, 7, LOWER)
 }
 
-/// Fields of an entry, for comparing.
-fn fields(e: Entry) -> (u16, i16, i8, u8) {
-    (e.mv, e.score, e.depth, e.bound)
+fn table(n: usize) -> Vec<Slot> {
+    (0..n).map(|_| Slot::default()).collect()
 }
 
 #[test]
 fn probe_returns_stored_entry() {
-    let mut buf = [Entry::default(); 16];
-    let mut tt = Tt::new(&mut buf);
+    let buf = table(16);
+    let tt = Tt::new(&buf);
     tt.store(H1, entry(123));
-    assert_eq!(tt.probe(H1).map(fields), Some(fields(entry(123))));
+    assert_eq!(tt.probe(H1), Some(entry(123)));
+}
+
+#[test]
+fn negative_scores_and_depths_survive_packing() {
+    let buf = table(16);
+    let tt = Tt::new(&buf);
+    let e = Entry::new(0xffff, i16::MIN, -3, UPPER);
+    tt.store(H1, e);
+    assert_eq!(tt.probe(H1), Some(e));
 }
 
 #[test]
 fn probe_misses_unknown_hash() {
-    let mut buf = [Entry::default(); 16];
-    let mut tt = Tt::new(&mut buf);
+    let buf = table(16);
+    let tt = Tt::new(&buf);
     assert!(tt.probe(H1).is_none());
     tt.store(H1, entry(123));
-    assert!(tt.probe(H1 ^ (1 << 40)).is_none());
+    assert!(tt.probe(H1 ^ (1 << 56)).is_none());
 }
 
 #[test]
 fn same_slot_different_key_replaces() {
-    let mut buf = [Entry::default(); 13];
-    let len = buf.len() as u64;
-    let mut tt = Tt::new(&mut buf);
-    let h2 = H1 + (len << 32);
+    let buf = table(13);
+    let tt = Tt::new(&buf);
+    let h2 = H1 + ((buf.len() as u64) << 48);
     tt.store(H1, entry(1));
     tt.store(h2, entry(2));
     assert!(tt.probe(H1).is_none());
@@ -41,9 +48,22 @@ fn same_slot_different_key_replaces() {
 }
 
 #[test]
+fn deeper_entry_of_this_search_is_kept() {
+    let buf = table(13);
+    let tt = Tt::new(&buf);
+    let h2 = H1 + ((buf.len() as u64) << 48);
+    tt.store(H1, Entry::new(1, 0, 9, EXACT));
+    tt.store(h2, Entry::new(2, 0, 3, EXACT));
+    assert_eq!(tt.probe(H1).map(|e| e.mv), Some(1));
+    tt.new_search();
+    tt.store(h2, Entry::new(2, 0, 3, EXACT));
+    assert_eq!(tt.probe(h2).map(|e| e.mv), Some(2), "older entries should be replaced");
+}
+
+#[test]
 fn different_slots_do_not_interfere() {
-    let mut buf = [Entry::default(); 16];
-    let mut tt = Tt::new(&mut buf);
+    let buf = table(16);
+    let tt = Tt::new(&buf);
     tt.store(H1, entry(1));
     tt.store(H1 + 1, entry(2));
     assert_eq!(tt.probe(H1).map(|e| e.mv), Some(1));
@@ -52,14 +72,14 @@ fn different_slots_do_not_interfere() {
 
 #[test]
 fn hash_with_zero_upper_bits_misses_empty_slot() {
-    let mut buf = [Entry::default(); 16];
-    let tt = Tt::new(&mut buf);
+    let buf = table(16);
+    let tt = Tt::new(&buf);
     assert!(tt.probe(5).is_none());
 }
 
 #[test]
 fn empty_table_does_nothing() {
-    let mut tt = Tt::default();
+    let tt = Tt::default();
     tt.store(H1, entry(123));
     assert!(tt.probe(H1).is_none());
     tt.clear();
@@ -67,14 +87,35 @@ fn empty_table_does_nothing() {
 
 #[test]
 fn clear_removes_entries() {
-    let mut buf = [Entry::default(); 16];
-    let mut tt = Tt::new(&mut buf);
+    let buf = table(16);
+    let tt = Tt::new(&buf);
     tt.store(H1, entry(123));
     tt.clear();
     assert!(tt.probe(H1).is_none());
 }
 
 #[test]
-fn entry_is_twelve_bytes() {
-    assert_eq!(core::mem::size_of::<Entry>(), 12);
+fn slot_is_eight_bytes() {
+    assert_eq!(core::mem::size_of::<Slot>(), 8);
+}
+
+/// Threads writing the same slots never leave a mix of two entries behind.
+#[test]
+fn shared_entries_are_never_torn() {
+    let buf = table(64);
+    let tt = Tt::new(&buf);
+    std::thread::scope(|s| {
+        for t in 1..=4u16 {
+            let tt = &tt;
+            s.spawn(move || {
+                for i in 0..20_000u64 {
+                    let h = H1 + (i % 64);
+                    tt.store(h, Entry::new(t, t as i16 * 100, t as i8, EXACT));
+                    if let Some(e) = tt.probe(h) {
+                        assert_eq!((e.score, e.depth), (e.mv as i16 * 100, e.mv as i8), "torn entry {e:?}");
+                    }
+                }
+            });
+        }
+    });
 }

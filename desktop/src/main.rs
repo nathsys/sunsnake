@@ -4,9 +4,12 @@ use std::fmt;
 use std::io::{self, BufRead, Write as _};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Instant;
-use sunsnake::tt::Entry;
+use sunsnake::tt::Slot;
 use sunsnake::uci::Options;
 use sunsnake::{Host, uci};
+
+/// Stack size of helper search threads.
+const SEARCH_STACK: usize = 16 << 20;
 
 struct Desktop {
     rx: Receiver<String>,
@@ -39,6 +42,18 @@ impl Host for Desktop {
     fn now_ms(&self) -> u32 {
         self.start.elapsed().as_millis() as u32
     }
+
+    fn parallel(&mut self, threads: usize, helper: &(dyn Fn(usize) + Sync), main: &mut dyn FnMut(&mut Self)) {
+        std::thread::scope(|s| {
+            for i in 1..threads {
+                std::thread::Builder::new()
+                    .stack_size(SEARCH_STACK)
+                    .spawn_scoped(s, move || helper(i))
+                    .expect("failed to start a search thread");
+            }
+            main(self);
+        });
+    }
 }
 
 fn main() {
@@ -69,8 +84,8 @@ fn main() {
     let mut host = Desktop { rx, start: Instant::now() };
     let mut options = Options::default();
     loop {
-        let mut tt = vec![Entry::default(); (options.hash_mb << 20) / size_of::<Entry>()];
-        if !uci::run(&mut host, &mut tt, &mut options) {
+        let tt: Vec<Slot> = (0..(options.hash_mb << 20) / size_of::<Slot>()).map(|_| Slot::default()).collect();
+        if !uci::run(&mut host, &tt, &mut options) {
             break;
         }
     }

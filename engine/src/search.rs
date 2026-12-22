@@ -8,6 +8,7 @@ use crate::params::*;
 use crate::picker::{MovePicker, QuietHistory};
 use crate::see::see_ge;
 use crate::tt::{EXACT, Entry, LOWER, Tt, UPPER};
+use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use sunsnake_core::*;
 
 pub const INF: i32 = 32_000;
@@ -98,10 +99,12 @@ pub struct Search<'a, 'b, H: Host> {
     stopped: bool,
     quit: bool,
     one_depth_done: bool,
-    tt: &'a mut Tt<'b>,
+    tt: &'a Tt<'b>,
     killers: [[Move; 2]; MAX_PLY as usize],
     his_heur: QuietHistory,
     node_limit: u64,
+    /// Set by the main thread to end a helper's search.
+    shared_stop: Option<&'a AtomicBool>,
     excluded: [Move; MAX_PLY as usize],
     pondering: bool,
     ponder_limits: Limits,
@@ -114,8 +117,7 @@ pub struct Limits {
 }
 
 impl<'a, 'b, H: Host> Search<'a, 'b, H> {
-    pub fn new(host: &'a mut H, history: &'a mut History, tt: &'a mut Tt<'b>, budget: Option<Limits>) -> Self {
-        tt.new_search();
+    pub fn new(host: &'a mut H, history: &'a mut History, tt: &'a Tt<'b>, budget: Option<Limits>) -> Self {
         Self {
             host,
             history,
@@ -129,10 +131,17 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             killers: [[0u16; 2]; MAX_PLY as usize],
             his_heur: [[[0i16; 64]; 6]; 2],
             node_limit: u64::MAX,
+            shared_stop: None,
             excluded: [0; MAX_PLY as usize],
             pondering: false,
             ponder_limits: Limits { soft: u32::MAX, hard: u32::MAX },
         }
+    }
+
+    /// Ends the search as soon as the flag is set, for helper threads.
+    pub fn with_shared_stop(mut self, stop: &'a AtomicBool) -> Self {
+        self.shared_stop = Some(stop);
+        self
     }
 
     /// Stops deepening after this many nodes, and aborts at a multiple of it.
@@ -191,6 +200,10 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
     }
 
     fn check_stop(&mut self) -> bool {
+        if self.shared_stop.is_some_and(|s| s.load(Relaxed)) {
+            self.stopped = true;
+            return true;
+        }
         let mut buf = [0u8; 16];
         if let Some(n) = self.host.read_line(&mut buf) {
             self.handle_command(core::str::from_utf8(&buf[..n]).unwrap_or(""));

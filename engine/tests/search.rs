@@ -12,7 +12,7 @@ use sunsnake_core::*;
 /// Best move in UCI notation at a fixed depth, or "0000" when there is none.
 fn best(fen: &str, depth: u32) -> String {
     let pos = Position::from_fen(fen).expect("test FEN should be valid");
-    Search::new(&mut Mock::default(), &mut History::default(), &mut Tt::default(), None)
+    Search::new(&mut Mock::default(), &mut History::default(), &Tt::default(), None)
         .search(&pos, Some(depth))
         .0
         .map_or("0000".into(), |(m, _)| move_to_string(m).to_string())
@@ -69,7 +69,7 @@ const KIWIPETE: &str = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R 
 fn search_with(fen: &str, limits: Option<Limits>, input: &[&'static str]) -> (Option<Move>, bool) {
     let pos = Position::from_fen(fen).expect("test FEN should be valid");
     let mut host = Mock::with_input(input);
-    let (best, quit) = Search::new(&mut host, &mut History::default(), &mut Tt::default(), limits).search(&pos, None);
+    let (best, quit) = Search::new(&mut host, &mut History::default(), &Tt::default(), limits).search(&pos, None);
     (best.map(|(m, _)| m), quit)
 }
 
@@ -104,7 +104,7 @@ fn stop_during_depth_one_still_returns_move() {
 fn isready_during_search_is_answered() {
     let pos = Position::default();
     let mut host = Mock::with_input(&["isready", "stop"]);
-    Search::new(&mut host, &mut History::default(), &mut Tt::default(), None).search(&pos, None);
+    Search::new(&mut host, &mut History::default(), &Tt::default(), None).search(&pos, None);
     assert!(host.out.contains("readyok\n"));
 }
 
@@ -119,7 +119,7 @@ fn game(position_cmd: &str) -> Game<'static> {
 fn search_game(game: &mut Game, depth: u32) -> (String, i32) {
     let mut host = Mock::default();
     let pos = game.pos;
-    let (m, _) = Search::new(&mut host, &mut game.history, &mut game.tt, None).search(&pos, Some(depth));
+    let (m, _) = Search::new(&mut host, &mut game.history, &game.tt, None).search(&pos, Some(depth));
     let score = host.out.lines().rev().find_map(parse_score).expect("no info line with a score");
     (m.map_or("0000".into(), |(m, _)| move_to_string(m).to_string()), score)
 }
@@ -132,10 +132,10 @@ fn search_leaves_history_unchanged() {
     let mut g = game(&format!("{KNIGHTS} moves g1f3 g8f6"));
     let before = g.history.len();
     let pos = g.pos;
-    Search::new(&mut Mock::default(), &mut g.history, &mut g.tt, None).search(&pos, Some(4));
+    Search::new(&mut Mock::default(), &mut g.history, &g.tt, None).search(&pos, Some(4));
     assert_eq!(g.history.len(), before, "every push in the search needs a matching pop");
     let mut g2 = game(&format!("{KNIGHTS} moves g1f3 g8f6 f3g1 f6g8"));
-    Search::new(&mut Mock::default(), &mut g2.history, &mut g2.tt, None).search(&pos, Some(4));
+    Search::new(&mut Mock::default(), &mut g2.history, &g2.tt, None).search(&pos, Some(4));
     assert!(g2.history.is_repetition(g2.pos.hash, g2.pos.halfmove));
 }
 
@@ -204,7 +204,7 @@ fn finds_perpetual_check_inside_the_search() {
 /// Best move and score of a search capped at a node count, without a depth limit.
 fn search_nodes(fen: &str, nodes: u64) -> Option<(Move, i32)> {
     let pos = Position::from_fen(fen).expect("test FEN should be valid");
-    Search::new(&mut Mock::default(), &mut History::default(), &mut Tt::default(), None)
+    Search::new(&mut Mock::default(), &mut History::default(), &Tt::default(), None)
         .with_node_limit(nodes)
         .search(&pos, None)
         .0
@@ -214,7 +214,7 @@ fn search_nodes(fen: &str, nodes: u64) -> Option<(Move, i32)> {
 fn returns_mate_score() {
     let pos = Position::from_fen("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1").unwrap();
     let (best, _) =
-        Search::new(&mut Mock::default(), &mut History::default(), &mut Tt::default(), None).search(&pos, Some(2));
+        Search::new(&mut Mock::default(), &mut History::default(), &Tt::default(), None).search(&pos, Some(2));
     let (m, score) = best.expect("should find a move");
     assert_eq!(move_to_string(m).to_string(), "a1a8");
     assert!(score >= MATE - 10, "score {score} is not a mate score");

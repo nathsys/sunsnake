@@ -41,6 +41,7 @@ Engine:
 - Pondering on the opponent's time, with the expected reply taken from the hash table
 - Time management with soft and hard limits, scaled by best-move stability
 - Hash size set with the UCI `Hash` option, allocated by the host so the engine stays allocation-free
+- Lazy SMP: helper threads share a lock-free hash table with each entry packed into one atomic word
 
 ## Building
 

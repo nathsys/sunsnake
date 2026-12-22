@@ -2,6 +2,7 @@ use sunsnake_core::Hash;
 
 pub const HISTORY_CAP: usize = 256;
 
+#[derive(Clone)]
 pub struct History {
     hashes: [Hash; HISTORY_CAP],
     len: usize,

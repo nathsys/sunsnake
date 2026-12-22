@@ -41,6 +41,15 @@ impl Host for Mock {
         self.clock.set(t + 1);
         t
     }
+
+    fn parallel(&mut self, threads: usize, helper: &(dyn Fn(usize) + Sync), main: &mut dyn FnMut(&mut Self)) {
+        std::thread::scope(|s| {
+            for i in 1..threads {
+                s.spawn(move || helper(i));
+            }
+            main(self);
+        });
+    }
 }
 
 /// Score of an info line, with mates converted back to plies.

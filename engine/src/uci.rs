@@ -1,22 +1,25 @@
 use crate::params::{hard_limit, soft_limit};
 use crate::search::{Limits, Search};
-use crate::tt::{Entry, Tt};
+use crate::tt::{Slot, Tt};
 use crate::{Host, history::History};
+use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use sunsnake_core::{Move, Position, is_legal_dyn, make_move_dyn, move_to_string, parse_move};
 
 const BUFFSIZE: usize = 8192;
 pub const DEFAULT_HASH_MB: usize = 16;
 pub const MAX_HASH_MB: usize = 65536;
+pub const MAX_THREADS: usize = 64;
 
 /// Settings from setoption that the host keeps when it reallocates the hash table.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Options {
     pub hash_mb: usize,
+    pub threads: usize,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { hash_mb: DEFAULT_HASH_MB }
+        Self { hash_mb: DEFAULT_HASH_MB, threads: 1 }
     }
 }
 
@@ -82,6 +85,29 @@ pub fn time_budget(movetime: Option<u32>, time: Option<u32>, inc: u32) -> Option
     Some(Limits { soft: soft.max(5), hard: hard.max(5) })
 }
 
+/// Host for helper threads, which neither read input nor print.
+struct Quiet;
+
+impl core::fmt::Write for Quiet {
+    fn write_str(&mut self, _: &str) -> core::fmt::Result {
+        Ok(())
+    }
+}
+
+impl Host for Quiet {
+    fn read_line(&mut self, _: &mut [u8]) -> Option<usize> {
+        None
+    }
+
+    fn wait_line(&mut self, _: &mut [u8]) -> Option<usize> {
+        None
+    }
+
+    fn now_ms(&self) -> u32 {
+        0
+    }
+}
+
 /// Perform a search.
 /// Returns a move (if successful) and a quit flag (true if a quit was requested).
 fn go<H: Host>(host: &mut H, game: &mut Game, args: &str) -> (Option<Move>, bool) {
@@ -108,9 +134,21 @@ fn go<H: Host>(host: &mut H, game: &mut Game, args: &str) -> (Option<Move>, bool
 
     let me = game.pos.player as usize;
     let budget = time_budget(movetime, time[me], inc[me]);
-    let search = Search::new(host, &mut game.history, &mut game.tt, budget);
-    let mut search = if ponder { search.pondering() } else { search };
-    let (best, quit) = search.search(&game.pos, depth);
+    game.tt.new_search();
+    let (pos, tt, stop) = (game.pos, &game.tt, AtomicBool::new(false));
+    let history = game.history.clone();
+    // Helpers search the same position until the main search ends, sharing what they find through the table.
+    let helper = |_: usize| {
+        Search::new(&mut Quiet, &mut history.clone(), tt, None).with_shared_stop(&stop).search(&pos, None);
+    };
+    let mut result = (None, false);
+    host.parallel(game.options.threads, &helper, &mut |host| {
+        let search = Search::new(host, &mut game.history, tt, budget);
+        let mut search = if ponder { search.pondering() } else { search };
+        result = search.search(&pos, depth);
+        stop.store(true, Relaxed);
+    });
+    let (best, quit) = result;
     (best.map(|(m, _)| m), quit)
 }
 
@@ -130,6 +168,8 @@ fn set_option(args: &str, game: &mut Game) {
         let mb = value.clamp(1, MAX_HASH_MB);
         game.resize |= mb != game.options.hash_mb;
         game.options.hash_mb = mb;
+    } else if name.trim().eq_ignore_ascii_case("threads") {
+        game.options.threads = value.clamp(1, MAX_THREADS);
     }
 }
 
@@ -143,7 +183,7 @@ pub fn process<H: Host>(line: &str, host: &mut H, game: &mut Game) -> bool {
         "uci" => {
             return writeln!(
                 host,
-                "id name Sunsnake\nid author nathsys\noption name Hash type spin default {DEFAULT_HASH_MB} min 1 max {MAX_HASH_MB}\nuciok"
+                "id name Sunsnake\nid author nathsys\noption name Hash type spin default {DEFAULT_HASH_MB} min 1 max {MAX_HASH_MB}\noption name Threads type spin default 1 min 1 max {MAX_THREADS}\nuciok"
             )
             .is_ok();
         }
@@ -172,7 +212,7 @@ pub fn process<H: Host>(line: &str, host: &mut H, game: &mut Game) -> bool {
 
 /// Loop that processes input lines.
 /// Returns true when the hash size changed, so the host should reallocate the table and run again.
-pub fn run<H: Host>(host: &mut H, tt: &mut [Entry], options: &mut Options) -> bool {
+pub fn run<H: Host>(host: &mut H, tt: &[Slot], options: &mut Options) -> bool {
     let mut buf = [0u8; BUFFSIZE];
     let mut game = Game { tt: Tt::new(tt), options: *options, ..Default::default() };
     while let Some(n) = host.wait_line(&mut buf) {

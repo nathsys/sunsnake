@@ -7,7 +7,7 @@ use std::time::Instant;
 use sunsnake::Host;
 use sunsnake::history::History;
 use sunsnake::search::{MATE, Search};
-use sunsnake::tt::{Entry, Tt};
+use sunsnake::tt::{Slot, Tt};
 use sunsnake_core::*;
 
 const NODES: u64 = 5000;
@@ -91,10 +91,10 @@ fn insufficient_material(pos: &Position) -> bool {
 }
 
 /// Plays one self-play game and writes its samples, labelled with the result.
-fn play_game(rng: &mut Rng, tt_buf: &mut [Entry], out: &mut impl io::Write) -> io::Result<()> {
+fn play_game(rng: &mut Rng, tt_buf: &[Slot], out: &mut impl io::Write) -> io::Result<()> {
     let mut history = History::default();
     let Some(mut pos) = random_opening(rng, &mut history) else { return Ok(()) };
-    let mut tt = Tt::new(tt_buf);
+    let tt = Tt::new(tt_buf);
     tt.clear();
     let mut host = Silent { start: Instant::now() };
     let mut samples: Vec<Sample> = Vec::new();
@@ -105,8 +105,8 @@ fn play_game(rng: &mut Rng, tt_buf: &mut [Entry], out: &mut impl io::Write) -> i
             if pos.halfmove >= 100 || history.is_repetition(pos.hash, pos.halfmove) || insufficient_material(&pos) {
                 break 'game 0.5;
             }
-            let (best, _) =
-                Search::new(&mut host, &mut history, &mut tt, None).with_node_limit(NODES).search(&pos, None);
+            tt.new_search();
+            let (best, _) = Search::new(&mut host, &mut history, &tt, None).with_node_limit(NODES).search(&pos, None);
             let Some((m, score)) = best else {
                 if pos.in_check() {
                     break 'game if pos.player == Player::White { 0.0 } else { 1.0 };
@@ -148,10 +148,10 @@ pub fn run(threads: usize, games: usize, dir: &Path) -> io::Result<()> {
             let path = dir.join(format!("data_{seed}_{t}.txt"));
             scope.spawn(move || -> io::Result<()> {
                 let mut rng = Rng(seed ^ (t as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
-                let mut tt_buf = vec![Entry::default(); TT_ENTRIES];
+                let tt_buf: Vec<Slot> = (0..TT_ENTRIES).map(|_| Slot::default()).collect();
                 let mut out = BufWriter::new(File::create(&path)?);
                 for g in 0..games {
-                    play_game(&mut rng, &mut tt_buf, &mut out)?;
+                    play_game(&mut rng, &tt_buf, &mut out)?;
                     if t == 0 && g % 100 == 0 {
                         eprintln!("thread 0: {g}/{games} games");
                     }
