@@ -315,6 +315,14 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             return beta;
         }
 
+        // Razoring drops into quiescence when the eval is far below alpha.
+        if depth <= RAZOR_MAX_DEPTH && !in_check && eval + razor_margin(depth) < alpha {
+            let score = self.quiesce(pos, accs, alpha, beta);
+            if score <= alpha {
+                return score;
+            }
+        }
+
         // Null-move pruning, only outside PV nodes.
         if !in_check && beta - alpha == 1 && self.null_move_cuts(pos, accs, depth, beta, ply) {
             return beta;

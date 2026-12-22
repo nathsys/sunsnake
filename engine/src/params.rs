@@ -20,6 +20,7 @@ pub const LMR_HISTORY_DIV: i32 = 6000;
 pub const HISTORY_MAX: i32 = 16384;
 pub const LMP_MAX_DEPTH: i32 = 3;
 pub const FUTILITY_MAX_DEPTH: i32 = 3;
+pub const RAZOR_MAX_DEPTH: i32 = 2;
 pub const SEE_PRUNE_MAX_DEPTH: i32 = 4;
 pub const HARD_NODE_FACTOR: u64 = 4;
 
@@ -31,6 +32,11 @@ pub const fn rfp_margin(depth: i32) -> i32 {
 #[inline(always)]
 pub const fn futility_margin(depth: i32) -> i32 {
     100 + 100 * depth
+}
+
+#[inline(always)]
+pub const fn razor_margin(depth: i32) -> i32 {
+    300 * depth
 }
 
 #[inline(always)]
