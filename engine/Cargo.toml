@@ -11,6 +11,7 @@ publish.workspace = true
 [features]
 default = ["nnue"]
 nnue = []
+big-net = ["nnue"]
 
 [dependencies]
 sunsnake-core = { path = "../core" }

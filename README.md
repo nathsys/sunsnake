@@ -28,7 +28,7 @@ Move ordering:
 - Staged move picker that generates and scores each group of moves only when it is reached
 
 Evaluation:
-- NNUE, a (768 -> 256)x2 -> 1 network with SCReLU, trained with [bullet](https://github.com/jw1912/bullet) on self-play data
+- NNUE with SCReLU, (768 -> 512)x2 -> 1 on the desktop and (768 -> 256)x2 -> 1 for microcontrollers, trained with [bullet](https://github.com/jw1912/bullet) on self-play data
 - Quantized i16 weights embedded in the binary, with accumulators updated from the move itself, only touching the pieces that moved
 - Optional hand-crafted evaluation: tapered PeSTO piece-square tables plus Texel-tuned bishop pair, pawn structure, mobility, rook file and pawn shield terms
 
@@ -46,7 +46,8 @@ Engine:
 ## Building
 
 ```bash
-cargo build --release                         # NNUE evaluation
+cargo build --release                         # NNUE evaluation, 512 hidden neurons
+cargo build --release -p sunsnake             # engine library with the 256 network used by the firmware
 cargo build --release --no-default-features   # hand-crafted evaluation, no network file needed
 ```
 

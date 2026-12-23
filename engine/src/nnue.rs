@@ -1,10 +1,17 @@
 use sunsnake_core::*;
 
+/// Hidden layer size, larger for the desktop build.
+#[cfg(feature = "big-net")]
+pub const HIDDEN: usize = 512;
+#[cfg(not(feature = "big-net"))]
 pub const HIDDEN: usize = 256;
 const SCALE: i32 = 400;
 const QA: i32 = 255;
 const QB: i32 = 64;
 
+#[cfg(feature = "big-net")]
+pub static NET: Network = unsafe { core::mem::transmute(*include_bytes!("../net512.bin")) };
+#[cfg(not(feature = "big-net"))]
 pub static NET: Network = unsafe { core::mem::transmute(*include_bytes!("../net.bin")) };
 
 #[repr(C, align(64))]
