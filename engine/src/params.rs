@@ -16,7 +16,7 @@ pub const RFP_MAX_DEPTH: i32 = 6;
 pub const NULL_MIN_DEPTH: i32 = 3;
 pub const LMR_MIN_DEPTH: i32 = 3;
 pub const LMR_MIN_MOVE: usize = 3;
-pub const LMR_HISTORY_DIV: i32 = 6000;
+pub const LMR_HISTORY_DIV: i32 = 5801;
 pub const HISTORY_MAX: i32 = 16384;
 pub const LMP_MAX_DEPTH: i32 = 3;
 pub const FUTILITY_MAX_DEPTH: i32 = 3;
@@ -27,22 +27,22 @@ pub const SINGULAR_MIN_DEPTH: i32 = 8;
 
 #[inline(always)]
 pub const fn rfp_margin(depth: i32) -> i32 {
-    85 * depth
+    77 * depth
 }
 
 #[inline(always)]
 pub const fn futility_margin(depth: i32) -> i32 {
-    100 + 100 * depth
+    102 + 100 * depth
 }
 
 #[inline(always)]
 pub const fn razor_margin(depth: i32) -> i32 {
-    300 * depth
+    292 * depth
 }
 
 #[inline(always)]
 pub const fn null_reduction(depth: i32) -> i32 {
-    2 + depth / 6
+    2 + depth / 5
 }
 
 #[inline(always)]
@@ -55,12 +55,12 @@ pub const fn lmr_reduction(depth: i32, i: usize) -> i32 {
 
 #[inline(always)]
 pub const fn lmp_limit(depth: i32) -> usize {
-    (3 + depth * depth) as usize
+    (5 + depth * depth) as usize
 }
 
 #[inline(always)]
 pub const fn see_prune_margin(depth: i32) -> i32 {
-    -100 * depth
+    -107 * depth
 }
 
 #[inline(always)]
