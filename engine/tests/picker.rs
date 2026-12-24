@@ -6,7 +6,7 @@ const KIWIPETE: &str = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R 
 
 fn pick_all(mut picker: MovePicker, pos: &Position, his: &QuietHistory) -> ([Move; MAX_MOVES], usize) {
     let (mut picked, mut n) = ([0; MAX_MOVES], 0);
-    while let Some(m) = picker.next(pos, his) {
+    while let Some(m) = picker.next(pos, his, None) {
         picked[n] = m;
         n += 1;
     }

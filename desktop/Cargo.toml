@@ -13,9 +13,10 @@ sunsnake = { path = "../engine", default-features = false }
 sunsnake-core = { path = "../core" }
 
 [features]
-default = ["nnue", "big-net"]
+default = ["nnue", "big-net", "cont-history"]
 nnue = ["sunsnake/nnue"]
 big-net = ["nnue", "sunsnake/big-net"]
+cont-history = ["sunsnake/cont-history"]
 
 [[bin]]
 name = "sunsnake"

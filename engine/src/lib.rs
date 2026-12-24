@@ -1,4 +1,5 @@
 #![no_std]
+mod continuation;
 pub mod eval;
 pub mod history;
 #[cfg(feature = "nnue")]

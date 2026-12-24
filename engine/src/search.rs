@@ -1,4 +1,5 @@
 use crate::Host;
+use crate::continuation::Continuation;
 #[cfg(not(feature = "nnue"))]
 use crate::eval;
 use crate::history::History;
@@ -13,7 +14,7 @@ use sunsnake_core::*;
 
 pub const INF: i32 = 32_000;
 pub const MATE: i32 = 30_000;
-const MAX_PLY: i32 = 256;
+pub(crate) const MAX_PLY: i32 = 256;
 
 /// Accumulators of both sides, or nothing without NNUE.
 #[cfg(feature = "nnue")]
@@ -106,6 +107,7 @@ pub struct Search<'a, 'b, H: Host> {
     /// Set by the main thread to end a helper's search.
     shared_stop: Option<&'a AtomicBool>,
     excluded: [Move; MAX_PLY as usize],
+    cont: Continuation,
     pondering: bool,
     ponder_limits: Limits,
 }
@@ -133,6 +135,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             node_limit: u64::MAX,
             shared_stop: None,
             excluded: [0; MAX_PLY as usize],
+            cont: Continuation::new(),
             pondering: false,
             ponder_limits: Limits { soft: u32::MAX, hard: u32::MAX },
         }
@@ -233,6 +236,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         for &q in tried {
             self.bump(pos, q, -history_bonus(depth));
         }
+        self.cont.update(pos, ply, m, tried, depth);
     }
 
     /// Nudge a quiet move's history towards the bonus sign, saturating at the history limit.
@@ -262,7 +266,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             alpha = stand_pat;
         }
         let mut picker = MovePicker::captures();
-        while let Some(cap) = picker.next(pos, &self.his_heur) {
+        while let Some(cap) = picker.next(pos, &self.his_heur, None) {
             let mut child = *pos;
             make_move_dyn(&mut child, cap);
             let next = child_accs(pos, cap, accs);
@@ -302,6 +306,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         let mut child = *pos;
         make_null_move(&mut child);
         child.halfmove = 0;
+        self.cont.follow(ply as usize + 1, NONE, 0);
         -self.negamax(&child, accs, depth - 1 - null_reduction(depth), -beta, -beta + 1, ply + 1) >= beta
     }
 
@@ -409,7 +414,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         let mut nq = 0;
 
         for i in 0usize.. {
-            let Some(m) = picker.next(pos, &self.his_heur) else {
+            let Some(m) = picker.next(pos, &self.his_heur, self.cont.get(p)) else {
                 if i == 0 {
                     return if in_check { -MATE + ply } else { 0 };
                 }
@@ -448,6 +453,8 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             let mut child = *pos;
             make_move_dyn(&mut child, m);
             let next = child_accs(pos, m, accs);
+            let (_, to, _) = decode(m);
+            self.cont.follow(ply as usize + 1, child.piece_on(to), to);
             self.history.push(pos.hash);
             let score = if i == 0 {
                 best = m;
@@ -502,10 +509,12 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         let mut ret = None;
         let mut picker = MovePicker::new(prev_best, [0; 2]);
         for i in 0usize.. {
-            let Some(m) = picker.next(pos, &self.his_heur) else { break };
+            let Some(m) = picker.next(pos, &self.his_heur, None) else { break };
             let mut child = *pos;
             make_move_dyn(&mut child, m);
             let next = child_accs(pos, m, accs);
+            let (_, to, _) = decode(m);
+            self.cont.follow(1, child.piece_on(to), to);
             self.history.push(pos.hash);
             let score = if i == 0 {
                 -self.negamax(&child, &next, depth - 1, -beta, -alpha, 1)

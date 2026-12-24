@@ -3,6 +3,7 @@ use sunsnake_core::*;
 use crate::see::see_ge;
 
 pub type QuietHistory = [[[i16; 64]; 6]; 2];
+pub type ContHistory = [[i16; 64]; 6];
 
 const TT: u8 = 0;
 const GENERATE: u8 = 1;
@@ -96,7 +97,7 @@ impl MovePicker {
     }
 
     /// Returns the next move, or None when every move has been handed out.
-    pub fn next(&mut self, pos: &Position, his: &QuietHistory) -> Option<Move> {
+    pub fn next(&mut self, pos: &Position, his: &QuietHistory, cont: Option<&ContHistory>) -> Option<Move> {
         loop {
             match self.stage {
                 TT => {
@@ -136,7 +137,9 @@ impl MovePicker {
                     }
                     for i in self.next..self.len {
                         let (from, to, _) = decode(self.moves[i]);
-                        self.scores[i] = his[pos.player as usize][pos.piece_on(from)][to] as i32;
+                        let piece = pos.piece_on(from);
+                        let c = cont.map_or(0, |c| c[piece][to] as i32);
+                        self.scores[i] = his[pos.player as usize][piece][to] as i32 + c;
                     }
                     self.stage = QUIETS;
                 }

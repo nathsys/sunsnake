@@ -25,6 +25,7 @@ Move ordering:
 - MVV-LVA for captures, with losing captures by static exchange evaluation (SEE) ordered last and skipped in quiescence search
 - Killer moves
 - History heuristic with gravity and malus
+- Continuation history from the previous move, on the desktop build
 - Staged move picker that generates and scores each group of moves only when it is reached
 
 Evaluation:
