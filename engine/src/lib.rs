@@ -1,7 +1,11 @@
 #![no_std]
+#[cfg(feature = "nnue")]
+mod buckets;
 mod continuation;
 pub mod eval;
 pub mod history;
+#[cfg(feature = "big-net")]
+mod layers;
 #[cfg(feature = "nnue")]
 pub mod nnue;
 pub mod params;

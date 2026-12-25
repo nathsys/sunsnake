@@ -78,14 +78,26 @@ fn key(hash: Hash) -> u16 {
     (hash >> 48) as u16
 }
 
+/// Most slots used for static evals, 2 MB that still mostly fits in the CPU cache.
+const MAX_EVALS: usize = 1 << 18;
+
 pub struct Tt<'a> {
     slots: &'a [Slot],
+    /// Static evals by position, a power of two in size.
+    evals: &'a [Slot],
     age: AtomicU8,
 }
 
 impl<'a> Tt<'a> {
     pub fn new(slots: &'a [Slot]) -> Self {
-        Self { slots, age: AtomicU8::new(0) }
+        Self { slots, evals: &[], age: AtomicU8::new(0) }
+    }
+
+    /// Gives up to an eighth of the slots to static evals, for networks that are slow to evaluate.
+    pub fn with_evals(slots: &'a [Slot]) -> Self {
+        let n = (slots.len() / 8).min(MAX_EVALS).checked_ilog2().map_or(0, |bits| 1 << bits);
+        let (evals, slots) = slots.split_at(n);
+        Self { slots, evals, age: AtomicU8::new(0) }
     }
 
     fn slot(&self, hash: Hash) -> Option<&Slot> {
@@ -105,6 +117,22 @@ impl<'a> Tt<'a> {
             return;
         }
         slot.store(pack(entry, key(hash), age));
+    }
+
+    /// Static eval of a position, checked by the upper 48 bits of its hash.
+    pub fn probe_eval(&self, hash: Hash) -> Option<i32> {
+        let v = self.eval_slot(hash)?.load();
+        ((v ^ hash) >> 16 == 0).then_some(v as i16 as i32)
+    }
+
+    pub fn store_eval(&self, hash: Hash, eval: i32) {
+        if let Some(slot) = self.eval_slot(hash) {
+            slot.store(hash >> 16 << 16 | eval as u16 as u64);
+        }
+    }
+
+    fn eval_slot(&self, hash: Hash) -> Option<&Slot> {
+        self.evals.get(hash as usize & self.evals.len().wrapping_sub(1))
     }
 
     pub fn new_search(&self) {

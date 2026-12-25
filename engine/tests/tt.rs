@@ -119,3 +119,31 @@ fn shared_entries_are_never_torn() {
         }
     });
 }
+
+#[test]
+fn stored_evals_are_found_by_hash() {
+    let buf = table(1024);
+    let tt = Tt::with_evals(&buf);
+    assert_eq!(tt.probe_eval(H1), None);
+    tt.store_eval(H1, -321);
+    assert_eq!(tt.probe_eval(H1), Some(-321));
+    assert_eq!(tt.probe_eval(H1 ^ (1 << 56)), None);
+}
+
+#[test]
+fn evals_and_entries_do_not_overlap() {
+    let buf = table(1024);
+    let tt = Tt::with_evals(&buf);
+    for h in 0..2048 {
+        tt.store_eval(H1 + h, 7);
+    }
+    assert!((0..2048).all(|h| tt.probe(H1 + h).is_none()));
+}
+
+#[test]
+fn table_without_evals_stores_none() {
+    let buf = table(16);
+    let tt = Tt::new(&buf);
+    tt.store_eval(H1, 5);
+    assert_eq!(tt.probe_eval(H1), None);
+}

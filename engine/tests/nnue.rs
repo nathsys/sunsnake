@@ -1,5 +1,6 @@
 #![cfg(feature = "nnue")]
-use sunsnake::nnue::{Accumulator, Network, after_move, evaluate, feature};
+use std::mem::MaybeUninit;
+use sunsnake::nnue::{Accumulator, NET, Network, RefreshCache, after_move, evaluate, feature};
 use sunsnake_core::*;
 
 const KIWIPETE: &str = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
@@ -25,11 +26,12 @@ fn random_net() -> Box<Network> {
 
 fn eval(net: &Network, pos: &Position) -> i32 {
     let us = pos.player as usize;
-    evaluate(net, &Accumulator::refresh(net, pos, us), &Accumulator::refresh(net, pos, 1 - us))
+    let pieces = pos.occ.count_ones();
+    evaluate(net, &Accumulator::refresh(net, pos, us), &Accumulator::refresh(net, pos, 1 - us), pieces)
 }
 
 /// Checks incremental updates against a refresh for every move two plies deep.
-fn check_updates(net: &Network, pos: &Position, depth: u32) {
+fn check_updates(net: &Network, pos: &Position, cache: &mut RefreshCache, depth: u32) {
     if depth == 0 {
         return;
     }
@@ -37,10 +39,13 @@ fn check_updates(net: &Network, pos: &Position, depth: u32) {
     for &m in generate_moves_dyn(pos).iter() {
         let mut child = *pos;
         make_move_dyn(&mut child, m);
-        for (side, acc) in after_move(net, pos, m, &parent).iter().enumerate() {
+        let mut accs = [const { MaybeUninit::uninit() }; 2];
+        after_move(net, pos, m, &parent, cache, &mut accs);
+        for (side, acc) in accs.iter().enumerate() {
+            let acc = unsafe { acc.assume_init_ref() };
             assert_eq!(*acc, Accumulator::refresh(net, &child, side), "move {m} side {side}");
         }
-        check_updates(net, &child, depth - 1);
+        check_updates(net, &child, cache, depth - 1);
     }
 }
 
@@ -81,23 +86,22 @@ fn empty_accumulator_is_bias() {
 #[test]
 fn updates_match_refresh() {
     let net = random_net();
+    let mut cache = RefreshCache::new(&net);
     for fen in [START_FEN, KIWIPETE, PROMOTIONS, EN_PASSANT] {
-        check_updates(&net, &Position::from_fen(fen).unwrap(), 2);
+        check_updates(&net, &Position::from_fen(fen).unwrap(), &mut cache, 2);
     }
 }
 
 #[test]
 fn eval_is_symmetric() {
-    let net = random_net();
     let pos = Position::from_fen(KIWIPETE).unwrap();
     let flipped = Position::from_fen(KIWIPETE_FLIPPED).unwrap();
-    assert_eq!(eval(&net, &pos), eval(&net, &flipped));
+    assert_eq!(eval(&NET, &pos), eval(&NET, &flipped));
 }
 
 #[test]
 fn eval_changes_with_position() {
-    let net = random_net();
-    let a = eval(&net, &Position::default());
-    let b = eval(&net, &Position::from_fen(KIWIPETE).unwrap());
+    let a = eval(&NET, &Position::default());
+    let b = eval(&NET, &Position::from_fen(KIWIPETE).unwrap());
     assert_ne!(a, b);
 }

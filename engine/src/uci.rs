@@ -214,7 +214,8 @@ pub fn process<H: Host>(line: &str, host: &mut H, game: &mut Game) -> bool {
 /// Returns true when the hash size changed, so the host should reallocate the table and run again.
 pub fn run<H: Host>(host: &mut H, tt: &[Slot], options: &mut Options) -> bool {
     let mut buf = [0u8; BUFFSIZE];
-    let mut game = Game { tt: Tt::new(tt), options: *options, ..Default::default() };
+    let tt = if cfg!(feature = "big-net") { Tt::with_evals(tt) } else { Tt::new(tt) };
+    let mut game = Game { tt, options: *options, ..Default::default() };
     while let Some(n) = host.wait_line(&mut buf) {
         let line = core::str::from_utf8(&buf[..n]).unwrap_or("");
         let keep_going = process(line, host, &mut game);

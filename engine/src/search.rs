@@ -4,43 +4,70 @@ use crate::continuation::Continuation;
 use crate::eval;
 use crate::history::History;
 #[cfg(feature = "nnue")]
-use crate::nnue::{self, Accumulator, NET};
+use crate::nnue::{self, Accumulator, NET, RefreshCache};
 use crate::params::*;
 use crate::picker::{MovePicker, QuietHistory};
 use crate::see::see_ge;
 use crate::tt::{EXACT, Entry, LOWER, Tt, UPPER};
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
+#[cfg(feature = "nnue")]
+use core::{
+    cell::{Cell, UnsafeCell},
+    mem::MaybeUninit,
+};
 use sunsnake_core::*;
 
 pub const INF: i32 = 32_000;
 pub const MATE: i32 = 30_000;
 pub(crate) const MAX_PLY: i32 = 256;
 
-/// Accumulators of both sides, or nothing without NNUE.
+/// Accumulators of both sides, computed from the parent when first needed, or nothing without NNUE.
 #[cfg(feature = "nnue")]
-type Accs = [Accumulator; 2];
+struct Accs<'p> {
+    parent: Option<(&'p Position, Move, &'p Accs<'p>)>,
+    ready: Cell<bool>,
+    vals: UnsafeCell<[MaybeUninit<Accumulator>; 2]>,
+}
 #[cfg(not(feature = "nnue"))]
-#[derive(Clone, Copy)]
 struct Accs;
+
+#[cfg(feature = "nnue")]
+impl Accs<'_> {
+    fn get(&self, cache: &mut RefreshCache) -> &[Accumulator; 2] {
+        if let (false, Some((pos, m, accs))) = (self.ready.get(), self.parent) {
+            let from = accs.get(cache);
+            // SAFETY: nothing else refers to the values until they are ready, and Accs is never shared between threads.
+            nnue::after_move(&NET, pos, m, from, cache, unsafe { &mut *self.vals.get() });
+            self.ready.set(true);
+        }
+        // SAFETY: the values are written, by after_move or by root_accs, which is the only place without a parent.
+        unsafe { &*(self.vals.get() as *const [Accumulator; 2]) }
+    }
+}
 
 /// Returns the accumulators of the root position.
 #[cfg(feature = "nnue")]
-fn root_accs(pos: &Position) -> Accs {
-    [Accumulator::refresh(&NET, pos, 0), Accumulator::refresh(&NET, pos, 1)]
+fn root_accs(pos: &Position) -> Accs<'static> {
+    let vals = [0, 1].map(|p| MaybeUninit::new(Accumulator::refresh(&NET, pos, p)));
+    Accs { parent: None, ready: Cell::new(true), vals: vals.into() }
 }
 
 /// Returns the accumulators of a child position.
 #[cfg(feature = "nnue")]
-fn child_accs(parent: &Position, m: Move, accs: &Accs) -> Accs {
-    nnue::after_move(&NET, parent, m, accs)
+#[inline(always)]
+fn child_accs<'p>(parent: &'p Position, m: Move, accs: &'p Accs<'p>) -> Accs<'p> {
+    Accs { parent: Some((parent, m, accs)), ready: Cell::new(false), vals: [const { MaybeUninit::uninit() }; 2].into() }
 }
 
 /// Returns the network evaluation for the side to move.
 #[cfg(feature = "nnue")]
-fn evaluate(pos: &Position, accs: &Accs) -> i32 {
-    let us = pos.player as usize;
-    nnue::evaluate(&NET, &accs[us], &accs[us ^ 1])
+fn evaluate(pos: &Position, accs: &Accs, cache: &mut RefreshCache) -> i32 {
+    let (us, accs) = (pos.player as usize, accs.get(cache));
+    nnue::evaluate(&NET, &accs[us], &accs[us ^ 1], pos.occ.count_ones())
 }
+
+#[cfg(not(feature = "nnue"))]
+struct RefreshCache;
 
 #[cfg(not(feature = "nnue"))]
 fn root_accs(_: &Position) -> Accs {
@@ -54,7 +81,7 @@ fn child_accs(_: &Position, _: Move, _: &Accs) -> Accs {
 
 /// Returns the handcrafted evaluation for the side to move.
 #[cfg(not(feature = "nnue"))]
-fn evaluate(pos: &Position, _: &Accs) -> i32 {
+fn evaluate(pos: &Position, _: &Accs, _: &mut RefreshCache) -> i32 {
     eval::evaluate(pos)
 }
 
@@ -112,6 +139,7 @@ pub struct Search<'a, 'b, H: Host> {
     ponder_limits: Limits,
     /// Plies where a beta cutoff is expected.
     cut: [bool; MAX_PLY as usize + 1],
+    cache: RefreshCache,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -141,6 +169,10 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             pondering: false,
             ponder_limits: Limits { soft: u32::MAX, hard: u32::MAX },
             cut: [false; MAX_PLY as usize + 1],
+            #[cfg(feature = "nnue")]
+            cache: RefreshCache::new(&NET),
+            #[cfg(not(feature = "nnue"))]
+            cache: RefreshCache,
         }
     }
 
@@ -256,13 +288,23 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         self.his_heur[pos.player as usize][pos.piece_on(from)][to] as i32
     }
 
+    /// Static eval for the side to move, from the hash table if it was stored before.
+    fn eval(&mut self, pos: &Position, accs: &Accs) -> i32 {
+        if let Some(eval) = self.tt.probe_eval(pos.hash) {
+            return eval;
+        }
+        let eval = evaluate(pos, accs, &mut self.cache);
+        self.tt.store_eval(pos.hash, eval);
+        eval
+    }
+
     /// Evaluate captures until none are left.
     fn quiesce(&mut self, pos: &Position, accs: &Accs, mut alpha: i32, beta: i32) -> i32 {
         self.nodes += 1;
         if self.stopped || (self.nodes & 2047 == 0 && self.check_stop()) {
             return 0;
         }
-        let stand_pat = evaluate(pos, accs);
+        let stand_pat = self.eval(pos, accs);
         if stand_pat >= beta {
             return stand_pat;
         } else if stand_pat > alpha {
@@ -372,7 +414,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
 
         // Guards.
         if ply >= MAX_PLY - 1 {
-            return evaluate(pos, accs);
+            return self.eval(pos, accs);
         }
         if self.stopped || (self.nodes & 2047 == 0 && self.check_stop()) {
             return 0;
@@ -396,7 +438,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         }
 
         // Reverse futility pruning. Only low depth, not in check, non-mate scores.
-        let eval = if in_check { -INF } else { evaluate(pos, accs) };
+        let eval = if in_check { -INF } else { self.eval(pos, accs) };
         if depth <= RFP_MAX_DEPTH && !in_check && beta < MATE - MAX_PLY && eval - rfp_margin(depth) >= beta {
             return beta;
         }

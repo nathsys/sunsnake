@@ -29,8 +29,11 @@ Move ordering:
 - Staged move picker that generates and scores each group of moves only when it is reached
 
 Evaluation:
-- NNUE with SCReLU, (768 -> 512)x2 -> 1 on the desktop and (768 -> 256)x2 -> 1 for microcontrollers, trained with [bullet](https://github.com/jw1912/bullet) on self-play data
+- NNUE, (768x4 -> 512)x2 -> (16 -> 32 -> 1)x8 on the desktop and (768 -> 256)x2 -> 1 for microcontrollers, trained with [bullet](https://github.com/jw1912/bullet) on self-play data
+- Mirrored king buckets and output layers chosen by piece count on the desktop, skipping inputs that are zero
 - Quantized i16 weights embedded in the binary, with accumulators updated from the move itself, only touching the pieces that moved
+- Accumulators updated only when a position is evaluated, and refreshed from a cache when the king changes bucket
+- Static evals kept in part of the hash table on the desktop
 - Optional hand-crafted evaluation: tapered PeSTO piece-square tables plus Texel-tuned bishop pair, pawn structure, mobility, rook file and pawn shield terms
 
 Training data:
@@ -62,7 +65,7 @@ Generate training data with `sunsnake datagen <threads> <games per thread> <outp
 
 ## Credits
 
-The network is trained with [bullet](https://github.com/jw1912/bullet) by Jamie Whiting, and the inference follows the layout of its simple example.
+The network is trained with [bullet](https://github.com/jw1912/bullet) by Jamie Whiting, and the inference follows the layout of its simple and multi-layer examples.
 
 The piece-square tables and piece values in `engine/src/pst.rs` are from PeSTO by Ronald Friederich, as published on the [Chess Programming Wiki](https://www.chessprogramming.org/PeSTO%27s_Evaluation_Function).
 

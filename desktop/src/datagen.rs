@@ -94,7 +94,7 @@ fn insufficient_material(pos: &Position) -> bool {
 fn play_game(rng: &mut Rng, tt_buf: &[Slot], out: &mut impl io::Write) -> io::Result<()> {
     let mut history = History::default();
     let Some(mut pos) = random_opening(rng, &mut history) else { return Ok(()) };
-    let tt = Tt::new(tt_buf);
+    let tt = Tt::with_evals(tt_buf);
     tt.clear();
     let mut host = Silent { start: Instant::now() };
     let mut samples: Vec<Sample> = Vec::new();
