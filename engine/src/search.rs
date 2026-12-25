@@ -110,6 +110,8 @@ pub struct Search<'a, 'b, H: Host> {
     cont: Continuation,
     pondering: bool,
     ponder_limits: Limits,
+    /// Plies where a beta cutoff is expected.
+    cut: [bool; MAX_PLY as usize + 1],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -138,6 +140,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             cont: Continuation::new(),
             pondering: false,
             ponder_limits: Limits { soft: u32::MAX, hard: u32::MAX },
+            cut: [false; MAX_PLY as usize + 1],
         }
     }
 
@@ -307,6 +310,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         make_null_move(&mut child);
         child.halfmove = 0;
         self.cont.follow(ply as usize + 1, NONE, 0);
+        self.cut[ply as usize + 1] = !self.cut[ply as usize];
         -self.negamax(&child, accs, depth - 1 - null_reduction(depth), -beta, -beta + 1, ply + 1) >= beta
     }
 
@@ -334,23 +338,29 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
     }
 
     /// Late move reduction for a quiet move, smaller for killers and good history.
-    fn reduction(&self, pos: &Position, m: Move, i: usize, depth: i32, ply: usize) -> i32 {
+    fn reduction(&self, pos: &Position, m: Move, i: usize, depth: i32, ply: usize, pv: bool) -> i32 {
         let mut r = lmr_reduction(depth, i);
         if self.killers[ply].contains(&m) {
             r -= 1;
         }
         r -= self.hist(pos, m) / LMR_HISTORY_DIV;
+        // Reduce more at expected cut nodes and less at PV nodes.
+        r = r.clamp(0, depth - 2) + self.cut[ply] as i32 - pv as i32;
         r.clamp(0, depth - 2)
     }
 
     /// Zero window search of a later move, re-searched at full depth and then full window if it beats alpha.
     #[allow(clippy::too_many_arguments)]
     fn pvs(&mut self, child: &Position, accs: &Accs, depth: i32, r: i32, alpha: i32, beta: i32, ply: i32) -> i32 {
+        let p = ply as usize;
+        self.cut[p + 1] = r > 0 || !self.cut[p];
         let mut score = -self.negamax(child, accs, depth - 1 - r, -alpha - 1, -alpha, ply + 1);
         if r > 0 && score > alpha {
+            self.cut[p + 1] = !self.cut[p];
             score = -self.negamax(child, accs, depth - 1, -alpha - 1, -alpha, ply + 1);
         }
         if score > alpha && score < beta {
+            self.cut[p + 1] = false;
             score = -self.negamax(child, accs, depth - 1, -beta, -alpha, ply + 1);
         }
         score
@@ -408,6 +418,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         let p = ply as usize;
         let tt_move = tt_move.filter(|&m| is_legal_dyn(pos, m));
         let singular = self.singular(pos, accs, depth, ply, tt_move);
+        let pv = beta - alpha_orig > 1;
         let mut picker = MovePicker::new(tt_move, self.killers[p]);
         let mut best = 0;
         let mut quiets = [0u16; 64];
@@ -458,6 +469,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             self.history.push(pos.hash);
             let score = if i == 0 {
                 best = m;
+                self.cut[p + 1] = !pv && !self.cut[p];
                 -self.negamax(&child, &next, depth_m - 1, -beta, -alpha, ply + 1)
             } else {
                 let reduce = i >= LMR_MIN_MOVE
@@ -465,7 +477,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                     && m & (PROMOTION | CAPTURE) == 0
                     && !in_check
                     && !child.in_check();
-                let r = if reduce { self.reduction(pos, m, i, depth, p) } else { 0 };
+                let r = if reduce { self.reduction(pos, m, i, depth, p, pv) } else { 0 };
                 self.pvs(&child, &next, depth_m, r, alpha, beta, ply)
             };
             self.history.pop();
@@ -517,6 +529,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             self.cont.follow(1, child.piece_on(to), to);
             self.history.push(pos.hash);
             let score = if i == 0 {
+                self.cut[1] = false;
                 -self.negamax(&child, &next, depth - 1, -beta, -alpha, 1)
             } else {
                 self.pvs(&child, &next, depth, 0, alpha, beta, 0)

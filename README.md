@@ -12,7 +12,7 @@ Search:
 - Quiescence search
 - Transposition table with depth-preferred replacement and mate score handling
 - Null-move pruning with depth-adaptive reduction, outside PV nodes
-- Logarithmic late move reductions, adjusted by history
+- Logarithmic late move reductions, adjusted by history and expected node type
 - Late move pruning
 - Reverse futility pruning
 - SEE pruning of losing captures
