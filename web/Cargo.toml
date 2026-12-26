@@ -1,0 +1,25 @@
+[package]
+name = "sunsnake-web"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+authors = ["Nathanael Mohanu"]
+description = "Sunsnake in the browser, as WebAssembly."
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+sunsnake = { path = "../engine" }
+sunsnake-core = { path = "../core" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[workspace]

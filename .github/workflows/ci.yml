@@ -36,3 +36,39 @@ jobs:
         working-directory: boards/nucleo-f411re
       - run: cargo build --release
         working-directory: boards/nucleo-f411re
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+          targets: wasm32-unknown-unknown
+      - run: cargo fmt --check
+      - run: cargo clippy --release -- -D warnings
+      - run: cargo build --release
+      - run: |
+          mkdir target/site
+          cp -r index.html style.css *.js pieces target/site
+          cp target/wasm32-unknown-unknown/release/sunsnake_web.wasm target/site/sunsnake.wasm
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/target/site
+
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: [test, board, web]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deploy

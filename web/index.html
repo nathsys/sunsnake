@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play against Sunsnake</title>
+<link rel="icon" href="pieces/wN.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="page.js"></script>
+</head>
+<body>
+<main>
+  <div id="game">
+    <div id="score" title="Who is better, according to Sunsnake"><div></div></div>
+    <div id="board"></div>
+  </div>
+  <aside>
+    <h1>Sunsnake</h1>
+    <p id="status">Loading the engine</p>
+    <div class="row">
+      <button id="new-white">Play White</button>
+      <button id="new-black">Play Black</button>
+      <button id="undo">Take back</button>
+    </div>
+    <label>Thinking time
+      <select id="time">
+        <option value="depth 1">Almost none</option>
+        <option value="movetime 100">0.1 seconds</option>
+        <option value="movetime 1000" selected>1 second</option>
+        <option value="movetime 5000">5 seconds</option>
+      </select>
+    </label>
+    <ol id="moves"></ol>
+    <dl id="info">
+      <dt>Score</dt><dd id="cp">-</dd>
+      <dt>Depth</dt><dd id="depth">-</dd>
+      <dt>Positions</dt><dd id="nodes">-</dd>
+      <dt>Per second</dt><dd id="nps">-</dd>
+    </dl>
+    <p class="note">The engine runs in your browser, with the same small network as on a <a href="https://github.com/nathsys/sunsnake">microcontroller</a>.</p>
+  </aside>
+</main>
+</body>
+</html>

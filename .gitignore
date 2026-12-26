@@ -11,4 +11,6 @@
 !/embedded/
 !/desktop/
 !/boards/
+!/web/
 target/
+*.wasm
