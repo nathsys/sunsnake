@@ -1,0 +1,18 @@
+[package]
+name = "sunsnake-embedded"
+description = "Microcontroller host for the Sunsnake engine: UCI over a serial port, without anything specific to one chip."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+sunsnake = { path = "../engine", default-features = false }
+
+[features]
+default = ["nnue"]
+nnue = ["sunsnake/nnue"]
+# Network code in assembly, for chips with a Cortex-M4 or M7.
+dsp = ["nnue", "sunsnake/dsp"]

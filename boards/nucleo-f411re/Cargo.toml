@@ -1,20 +1,19 @@
 [package]
-name = "sunsnake-firmware"
+name = "sunsnake-nucleo-f411re"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
 authors = ["Nathanael Mohanu"]
-description = "Sunsnake UCI chess engine firmware for the NUCLEO-F411RE (UCI over the ST-LINK virtual COM port)."
+description = "Example board for the Sunsnake chess engine: NUCLEO-F411RE, with UCI over the ST-LINK serial port."
 license = "MIT"
 publish = false
 
 [dependencies]
 cortex-m = { version = "0.7", features = ["critical-section-single-core"] }
 cortex-m-rt = "0.7"
-heapless = "0.8"
 panic-halt = "1.0"
-stm32f4 = { version = "0.16", features = ["rt", "stm32f411"] }
 stm32f4xx-hal = { version = "0.23", features = ["stm32f411"] }
-sunsnake = { path = "../engine" }
+sunsnake-embedded = { path = "../../embedded", features = ["dsp"] }
 
 [profile.release]
 opt-level = 3

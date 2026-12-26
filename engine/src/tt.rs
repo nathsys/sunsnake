@@ -27,6 +27,10 @@ pub struct Slot(core::sync::atomic::AtomicU64);
 
 #[cfg(target_has_atomic = "64")]
 impl Slot {
+    pub const fn new() -> Self {
+        Self(core::sync::atomic::AtomicU64::new(0))
+    }
+
     fn load(&self) -> u64 {
         self.0.load(Relaxed)
     }
@@ -43,6 +47,10 @@ pub struct Slot([core::sync::atomic::AtomicU32; 2]);
 
 #[cfg(not(target_has_atomic = "64"))]
 impl Slot {
+    pub const fn new() -> Self {
+        Self([const { core::sync::atomic::AtomicU32::new(0) }; 2])
+    }
+
     fn load(&self) -> u64 {
         self.0[0].load(Relaxed) as u64 | (self.0[1].load(Relaxed) as u64) << 32
     }
@@ -136,7 +144,7 @@ impl<'a> Tt<'a> {
     }
 
     pub fn new_search(&self) {
-        self.age.fetch_add(1, Relaxed);
+        self.age.store(self.age.load(Relaxed).wrapping_add(1), Relaxed);
     }
 
     pub fn clear(&self) {

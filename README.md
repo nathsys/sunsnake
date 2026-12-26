@@ -51,9 +51,11 @@ Engine:
 
 ```bash
 cargo build --release                         # NNUE evaluation, 512 hidden neurons
-cargo build --release -p sunsnake             # engine library with the 256 network used by the firmware
+cargo build --release -p sunsnake             # engine library with the 256 network for microcontrollers
 cargo build --release --no-default-features   # hand-crafted evaluation, no network file needed
 ```
+
+The engine also runs on microcontrollers. [embedded/README.md](embedded/README.md) explains how to add a board, with [boards/nucleo-f411re](boards/nucleo-f411re) as an example.
 
 Generate training data with `sunsnake datagen <threads> <games per thread> <output dir>`.
 

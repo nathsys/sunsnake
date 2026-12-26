@@ -1,4 +1,6 @@
 use crate::buckets::{BUCKETS, king_key};
+#[cfg(feature = "dsp")]
+use crate::dsp::{self, dot};
 #[cfg(feature = "big-net")]
 use crate::layers::Output;
 use core::mem::MaybeUninit;
@@ -38,7 +40,7 @@ pub struct Network {
 #[cfg(not(feature = "big-net"))]
 #[repr(C)]
 struct Output {
-    weights: [i16; 2 * HIDDEN],
+    weights: [Accumulator; 2],
     bias: i16,
 }
 
@@ -147,6 +149,18 @@ pub fn after_move(
         }
         let input = |color, piece, s| base + (feature(p, color, piece, s) ^ mirror);
         let (add, sub) = (input(us, placed, to), input(us, moved, from));
+        #[cfg(feature = "dsp")]
+        if rook.is_none() {
+            let row = |f: usize| &net.feature_weights[f];
+            let (add, sub) = (row(add), row(sub));
+            match captured {
+                Some((piece, s)) => {
+                    dsp::add_sub_sub(&mut out[p], &accs[p], add, sub, row(input(us ^ 1, piece, s)));
+                }
+                None => dsp::add_sub(&mut out[p], &accs[p], add, sub),
+            }
+            continue;
+        }
         out[p].write(match (captured, rook) {
             (Some((piece, s)), _) => accs[p].add_sub_sub(net, add, sub, input(us ^ 1, piece, s)),
             (_, Some((rf, rt))) => accs[p].add2_sub2(net, [add, input(us, ROOK, rt)], [sub, input(us, ROOK, rf)]),
@@ -163,11 +177,7 @@ pub fn evaluate(net: &Network, us: &Accumulator, them: &Accumulator, pieces: u32
 #[cfg(not(feature = "big-net"))]
 impl Output {
     fn evaluate(&self, us: &Accumulator, them: &Accumulator, _: u32) -> i32 {
-        let mut sum = 0;
-        for i in 0..HIDDEN {
-            sum += lizard(us.vals[i], self.weights[i]);
-            sum += lizard(them.vals[i], self.weights[HIDDEN + i]);
-        }
+        let mut sum = dot(us, &self.weights[0]) + dot(them, &self.weights[1]);
         sum /= QA;
         sum += self.bias as i32;
         sum *= SCALE;
@@ -176,7 +186,14 @@ impl Output {
     }
 }
 
-#[cfg(not(feature = "big-net"))]
+/// Returns the sum of the activated neurons times their output weights.
+#[cfg(not(any(feature = "big-net", feature = "dsp")))]
+#[inline(always)]
+fn dot(acc: &Accumulator, weights: &Accumulator) -> i32 {
+    acc.vals.iter().zip(&weights.vals).map(|(&x, &w)| lizard(x, w)).sum()
+}
+
+#[cfg(not(any(feature = "big-net", feature = "dsp")))]
 #[inline(always)]
 fn lizard(x: i16, w: i16) -> i32 {
     let v = x.clamp(0, QA as i16);

@@ -13,6 +13,7 @@ default = ["nnue"]
 nnue = []
 big-net = ["nnue"]
 cont-history = []
+dsp = ["nnue"]
 
 [dependencies]
 sunsnake-core = { path = "../core" }

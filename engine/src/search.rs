@@ -305,7 +305,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             return 0;
         }
         let stand_pat = self.eval(pos, accs);
-        if stand_pat >= beta {
+        if stand_pat >= beta || self.host.stack_low() {
             return stand_pat;
         } else if stand_pat > alpha {
             alpha = stand_pat;
@@ -413,7 +413,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         self.nodes += 1;
 
         // Guards.
-        if ply >= MAX_PLY - 1 {
+        if ply >= MAX_PLY - 1 || self.host.stack_low() {
             return self.eval(pos, accs);
         }
         if self.stopped || (self.nodes & 2047 == 0 && self.check_stop()) {
