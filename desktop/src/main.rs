@@ -8,7 +8,7 @@ use sunsnake::tt::Slot;
 use sunsnake::uci::Options;
 use sunsnake::{Host, uci};
 
-/// Stack size of helper search threads.
+/// Stack size of search threads.
 const SEARCH_STACK: usize = 16 << 20;
 
 struct Desktop {
@@ -81,6 +81,13 @@ fn main() {
             }
         }
     });
+    // The main thread has only 1 MB of stack on Windows.
+    let search = std::thread::Builder::new().stack_size(SEARCH_STACK).spawn(|| play(rx));
+    search.expect("failed to start the search thread").join().unwrap();
+}
+
+/// Answers UCI commands until quit.
+fn play(rx: Receiver<String>) {
     let mut host = Desktop { rx, start: Instant::now() };
     let mut options = Options::default();
     loop {
