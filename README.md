@@ -8,12 +8,13 @@ A small UCI chess engine in Rust with its own bitboard move generator. The engin
 
 Search:
 - Negamax alpha-beta with iterative deepening
-- Principal variation search
+- Principal variation search with aspiration windows at the root
 - Quiescence search
 - Transposition table with depth-preferred replacement and mate score handling
-- Null-move pruning with depth-adaptive reduction, outside PV nodes
-- Logarithmic late move reductions, adjusted by history and expected node type
-- Late move pruning
+- Null-move pruning with a reduction that depends on depth and eval, outside PV nodes
+- Logarithmic late move reductions, also at the root, adjusted by history, checks and expected node type
+- Internal iterative reduction without a hash move
+- Late move, futility, history and SEE pruning of quiet moves
 - Reverse futility pruning
 - SEE pruning of losing captures
 - Check extension
@@ -24,7 +25,7 @@ Move ordering:
 - Hash move first, tried before any moves are generated
 - MVV-LVA for captures, with losing captures by static exchange evaluation (SEE) ordered last and skipped in quiescence search
 - Killer moves
-- History heuristic with gravity and malus
+- History heuristic with gravity and malus, split by whether a move leaves or enters an attacked square
 - Continuation history from the previous move, on the desktop build
 - Staged move picker that generates and scores each group of moves only when it is reached
 
@@ -34,6 +35,7 @@ Evaluation:
 - Quantized i16 weights embedded in the binary, with accumulators updated from the move itself, only touching the pieces that moved
 - Accumulators updated only when a position is evaluated, and refreshed from a cache when the king changes bucket
 - Static evals kept in part of the hash table on the desktop
+- Evaluation that shrinks towards a draw as the 50-move counter rises
 - Optional hand-crafted evaluation: tapered PeSTO piece-square tables plus Texel-tuned bishop pair, pawn structure, mobility, rook file and pawn shield terms
 
 Training data:

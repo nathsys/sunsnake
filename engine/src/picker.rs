@@ -2,7 +2,8 @@ use sunsnake_core::*;
 
 use crate::see::see_ge;
 
-pub type QuietHistory = [[[i16; 64]; 6]; 2];
+/// Quiet move scores by danger, side, piece and target square.
+pub type QuietHistory = [[[[i16; 64]; 6]; 2]; 4];
 pub type ContHistory = [[i16; 64]; 6];
 
 const TT: u8 = 0;
@@ -13,6 +14,12 @@ const QUIETS: u8 = 4;
 const BAD_NOISY: u8 = 5;
 const DONE: u8 = 6;
 
+/// Index for whether a move leaves and enters an attacked square.
+#[inline(always)]
+pub fn danger(threats: BitBoard, from: Square, to: Square) -> usize {
+    (threats >> from & 1) as usize * 2 + (threats >> to & 1) as usize
+}
+
 /// Hands out moves in stages, generating and scoring each group only when it is reached.
 pub struct MovePicker {
     moves: MoveList,
@@ -20,6 +27,7 @@ pub struct MovePicker {
     stage: u8,
     tt_move: Move,
     killers: [Move; 2],
+    threats: BitBoard,
     captures_only: bool,
     next: usize,
     good_end: usize,
@@ -28,9 +36,9 @@ pub struct MovePicker {
 }
 
 impl MovePicker {
-    /// Picker for all moves, with a TT move that must already be legal.
+    /// Picker for all moves, with a TT move that must already be legal and the squares the opponent attacks.
     #[inline(always)]
-    pub fn new(tt_move: Option<Move>, killers: [Move; 2]) -> Self {
+    pub fn new(tt_move: Option<Move>, killers: [Move; 2], threats: BitBoard) -> Self {
         let tt_move = tt_move.unwrap_or(0);
         Self {
             moves: MoveList::default(),
@@ -38,6 +46,7 @@ impl MovePicker {
             stage: if tt_move != 0 { TT } else { GENERATE },
             tt_move,
             killers,
+            threats,
             captures_only: false,
             next: 0,
             good_end: 0,
@@ -49,7 +58,7 @@ impl MovePicker {
     /// Picker for good captures and promotions only.
     #[inline(always)]
     pub fn captures() -> Self {
-        let mut picker = Self::new(None, [0; 2]);
+        let mut picker = Self::new(None, [0; 2], 0);
         picker.captures_only = true;
         picker
     }
@@ -135,7 +144,7 @@ impl MovePicker {
                         let (from, to, _) = decode(self.moves[i]);
                         let piece = pos.piece_on(from);
                         let c = cont.map_or(0, |c| c[piece][to] as i32);
-                        self.scores[i] = his[pos.player as usize][piece][to] as i32 + c;
+                        self.scores[i] = his[danger(self.threats, from, to)][pos.player as usize][piece][to] as i32 + c;
                     }
                     self.stage = QUIETS;
                 }

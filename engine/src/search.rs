@@ -6,7 +6,7 @@ use crate::history::History;
 #[cfg(feature = "nnue")]
 use crate::nnue::{self, Accumulator, NET, RefreshCache};
 use crate::params::*;
-use crate::picker::{MovePicker, QuietHistory};
+use crate::picker::{MovePicker, QuietHistory, danger};
 use crate::see::see_ge;
 use crate::tt::{EXACT, Entry, LOWER, Tt, UPPER};
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -130,6 +130,8 @@ pub struct Search<'a, 'b, H: Host> {
     tt: &'a Tt<'b>,
     killers: [[Move; 2]; MAX_PLY as usize],
     his_heur: QuietHistory,
+    /// Squares the opponent attacks, per ply.
+    threats: [BitBoard; MAX_PLY as usize],
     node_limit: u64,
     /// Set by the main thread to end a helper's search.
     shared_stop: Option<&'a AtomicBool>,
@@ -161,7 +163,8 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             one_depth_done: false,
             tt,
             killers: [[0u16; 2]; MAX_PLY as usize],
-            his_heur: [[[0i16; 64]; 6]; 2],
+            his_heur: [[[[0i16; 64]; 6]; 2]; 4],
+            threats: [0; MAX_PLY as usize],
             node_limit: u64::MAX,
             shared_stop: None,
             excluded: [0; MAX_PLY as usize],
@@ -267,29 +270,43 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             killers[1] = killers[0];
             killers[0] = m;
         }
-        self.bump(pos, m, history_bonus(depth));
+        self.bump(pos, m, history_bonus(depth), ply);
         for &q in tried {
-            self.bump(pos, q, -history_bonus(depth));
+            self.bump(pos, q, -history_bonus(depth), ply);
         }
         self.cont.update(pos, ply, m, tried, depth);
     }
 
     /// Nudge a quiet move's history towards the bonus sign, saturating at the history limit.
-    fn bump(&mut self, pos: &Position, m: Move, bonus: i32) {
+    fn bump(&mut self, pos: &Position, m: Move, bonus: i32, ply: usize) {
         let (from, to, _) = decode(m);
-        let h = &mut self.his_heur[pos.player as usize][pos.piece_on(from)][to];
+        let h = &mut self.his_heur[danger(self.threats[ply], from, to)][pos.player as usize][pos.piece_on(from)][to];
         let v = *h as i32;
         *h = (v + bonus - v * bonus.abs() / HISTORY_MAX) as i16;
     }
 
-    /// History score of a quiet move.
-    fn hist(&self, pos: &Position, m: Move) -> i32 {
-        let (from, to, _) = decode(m);
-        self.his_heur[pos.player as usize][pos.piece_on(from)][to] as i32
+    /// Finds and remembers the squares the opponent attacks.
+    fn find_threats(&mut self, pos: &Position, ply: usize) -> BitBoard {
+        self.threats[ply] = match pos.player {
+            Player::White => pos.attacks_by::<Black>(pos.occ),
+            Player::Black => pos.attacks_by::<White>(pos.occ),
+        };
+        self.threats[ply]
     }
 
-    /// Static eval for the side to move, from the hash table if it was stored before.
+    /// History score of a quiet move.
+    fn hist(&self, pos: &Position, m: Move, ply: usize) -> i32 {
+        let (from, to, _) = decode(m);
+        self.his_heur[danger(self.threats[ply], from, to)][pos.player as usize][pos.piece_on(from)][to] as i32
+    }
+
+    /// Static eval for the side to move, smaller as the fifty-move rule gets closer.
     fn eval(&mut self, pos: &Position, accs: &Accs) -> i32 {
+        self.full_eval(pos, accs) * (FIFTY_SCALE - pos.halfmove as i32) / FIFTY_SCALE
+    }
+
+    /// Network score of a position, from the hash table if it was stored before.
+    fn full_eval(&mut self, pos: &Position, accs: &Accs) -> i32 {
         if let Some(eval) = self.tt.probe_eval(pos.hash) {
             return eval;
         }
@@ -344,9 +361,10 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
     }
 
     /// Whether passing the turn still fails high, so the node can be pruned.
-    fn null_move_cuts(&mut self, pos: &Position, accs: &Accs, depth: i32, beta: i32, ply: i32) -> bool {
+    #[allow(clippy::too_many_arguments)]
+    fn null_move_cuts(&mut self, pos: &Position, accs: &Accs, depth: i32, beta: i32, ply: i32, eval: i32) -> bool {
         let us = pos.player as usize;
-        if depth < NULL_MIN_DEPTH || !pos.pieces_of(us)[KNIGHT..=QUEEN].iter().any(|&b| b != 0) {
+        if eval < beta || depth < NULL_MIN_DEPTH || !pos.pieces_of(us)[KNIGHT..=QUEEN].iter().any(|&b| b != 0) {
             return false;
         }
         let mut child = *pos;
@@ -354,7 +372,8 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         child.halfmove = 0;
         self.cont.follow(ply as usize + 1, NONE, 0);
         self.cut[ply as usize + 1] = !self.cut[ply as usize];
-        -self.negamax(&child, accs, depth - 1 - null_reduction(depth), -beta, -beta + 1, ply + 1) >= beta
+        let depth = depth - 1 - null_reduction(depth, eval - beta);
+        -self.negamax(&child, accs, depth, -beta, -beta + 1, ply + 1) >= beta
     }
 
     /// Whether the TT move is the only good move, searching the others at reduced depth below its score.
@@ -386,10 +405,21 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         if self.killers[ply].contains(&m) {
             r -= 1;
         }
-        r -= self.hist(pos, m) / LMR_HISTORY_DIV;
+        r -= self.hist(pos, m, ply) / LMR_HISTORY_DIV;
         // Reduce more at expected cut nodes and less at PV nodes.
         r = r.clamp(0, depth - 2) + self.cut[ply] as i32 - pv as i32;
         r.clamp(0, depth - 2)
+    }
+
+    /// Whether a later quiet move is so unlikely to raise alpha that it is not searched.
+    #[allow(clippy::too_many_arguments)]
+    fn skip_quiet(&self, pos: &Position, m: Move, i: usize, depth: i32, ply: usize, eval: i32, alpha: i32) -> bool {
+        let (from, to, _) = decode(m);
+        let score = || self.hist(pos, m, ply) + self.cont.get(ply).map_or(0, |c| c[pos.piece_on(from)][to] as i32);
+        (depth <= LMP_MAX_DEPTH && i >= lmp_limit(depth))
+            || (depth <= FUTILITY_MAX_DEPTH && eval + futility_margin(depth) <= alpha)
+            || (depth <= HISTORY_PRUNE_MAX_DEPTH && score() < history_prune_margin(depth))
+            || (depth <= SEE_QUIET_MAX_DEPTH && !see_ge(pos, m, see_quiet_margin(depth)))
     }
 
     /// Zero window search of a later move, re-searched at full depth and then full window if it beats alpha.
@@ -434,9 +464,14 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         let alpha_orig = alpha;
         let excluded = self.excluded[ply as usize];
         let (tt_move, tt_score) = self.probe_tt(pos.hash, depth, alpha, beta, ply);
-        if let (Some(score), 0) = (tt_score, excluded) {
+        let pv = beta - alpha > 1;
+        if let (Some(score), 0, false) = (tt_score, excluded, pv) {
             return score;
         }
+
+        // Without a stored move to try first, search one depth less.
+        let reduce = tt_move.is_none() && depth >= IIR_MIN_DEPTH && excluded == 0 && !in_check;
+        let depth = depth - reduce as i32;
 
         // Reverse futility pruning. Only low depth, not in check, non-mate scores.
         let eval = if in_check { -INF } else { self.eval(pos, accs) };
@@ -453,7 +488,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         }
 
         // Null-move pruning, only outside PV nodes.
-        if !in_check && excluded == 0 && beta - alpha == 1 && self.null_move_cuts(pos, accs, depth, beta, ply) {
+        if !in_check && excluded == 0 && !pv && self.null_move_cuts(pos, accs, depth, beta, ply, eval) {
             return beta;
         }
 
@@ -461,8 +496,9 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         let p = ply as usize;
         let tt_move = tt_move.filter(|&m| is_legal_dyn(pos, m));
         let singular = self.singular(pos, accs, depth, ply, tt_move);
-        let pv = beta - alpha_orig > 1;
-        let mut picker = MovePicker::new(tt_move, self.killers[p]);
+        let noisy_tt = tt_move.is_some_and(|m| m & CAPTURE != 0);
+        let threats = self.find_threats(pos, p);
+        let mut picker = MovePicker::new(tt_move, self.killers[p], threats);
         let mut best = 0;
         let mut quiets = [0u16; 64];
         let mut nq = 0;
@@ -479,18 +515,9 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             }
             // Singular extension of the TT move.
             let depth_m = depth + (singular && Some(m) == tt_move) as i32;
-            // Late move pruning.
-            if depth <= LMP_MAX_DEPTH && !in_check && m & (CAPTURE | PROMOTION) == 0 && i >= lmp_limit(depth) {
-                continue;
-            }
-
-            // Futility pruning of quiet moves that cannot raise alpha.
-            if depth <= FUTILITY_MAX_DEPTH
-                && !in_check
-                && i > 0
-                && m & (CAPTURE | PROMOTION) == 0
-                && eval + futility_margin(depth) <= alpha
-            {
+            // Pruning of unlikely quiet moves.
+            let quiet = m & (CAPTURE | PROMOTION) == 0;
+            if quiet && !in_check && i > 0 && self.skip_quiet(pos, m, i, depth, p, eval, alpha) {
                 continue;
             }
 
@@ -516,12 +543,14 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                 self.cut[p + 1] = !pv && !self.cut[p];
                 -self.negamax(&child, &next, depth_m - 1, -beta, -alpha, ply + 1)
             } else {
-                let reduce = i >= LMR_MIN_MOVE
-                    && depth >= LMR_MIN_DEPTH
-                    && m & (PROMOTION | CAPTURE) == 0
-                    && !in_check
-                    && !child.in_check();
-                let r = if reduce { self.reduction(pos, m, i, depth, p, pv) } else { 0 };
+                let reduce = i >= LMR_MIN_MOVE && depth >= LMR_MIN_DEPTH && quiet && !in_check;
+                let r = if reduce {
+                    // Less for checks and more when the TT move is a capture.
+                    let extra = if child.in_check() { -1 } else { noisy_tt as i32 };
+                    (self.reduction(pos, m, i, depth, p, pv) + extra).clamp(0, depth - 2)
+                } else {
+                    0
+                };
                 self.pvs(&child, &next, depth_m, r, alpha, beta, ply)
             };
             self.history.pop();
@@ -539,7 +568,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                 alpha = score;
                 best = m;
             }
-            if m & (CAPTURE | PROMOTION) == 0 && nq < 64 {
+            if quiet && nq < 64 {
                 quiets[nq] = m;
                 nq += 1;
             }
@@ -563,7 +592,9 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         beta: i32,
     ) -> Option<(Move, i32)> {
         let mut ret = None;
-        let mut picker = MovePicker::new(prev_best, [0; 2]);
+        let in_check = pos.in_check();
+        let threats = self.find_threats(pos, 0);
+        let mut picker = MovePicker::new(prev_best, [0; 2], threats);
         for i in 0usize.. {
             let Some(m) = picker.next(pos, &self.his_heur, None) else { break };
             let mut child = *pos;
@@ -577,7 +608,10 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                 self.cut[1] = false;
                 -self.negamax(&child, &next, depth - 1, -beta, -alpha, 1)
             } else {
-                self.pvs(&child, &next, depth, 0, alpha, beta, 0)
+                let quiet = m & (CAPTURE | PROMOTION) == 0;
+                let reduce = i >= LMR_MIN_MOVE && depth >= LMR_MIN_DEPTH && quiet && !in_check && !child.in_check();
+                let r = if reduce { self.reduction(pos, m, i, depth, 0, true) } else { 0 };
+                self.pvs(&child, &next, depth, r, alpha, beta, 0)
             };
             self.history.pop();
 
@@ -590,6 +624,31 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             }
         }
         ret
+    }
+
+    /// Searches the root in a small window around the last score, widening it until the score fits.
+    fn search_window(
+        &mut self,
+        pos: &Position,
+        accs: &Accs,
+        depth: i32,
+        last: Option<(Move, i32)>,
+    ) -> Option<(Move, i32)> {
+        let (mut lo, mut hi, mut delta) = (-INF, INF, ASPIRATION_DELTA);
+        if let (Some((_, score)), true) = (last, depth >= ASPIRATION_MIN_DEPTH) {
+            (lo, hi) = (score - delta, score + delta);
+        }
+        let mut first = last.map(|(m, _)| m);
+        loop {
+            let result = self.search_root(pos, accs, depth, first, lo, hi);
+            delta = if delta > 200 { INF } else { delta * 3 };
+            match result {
+                _ if self.stopped => return None,
+                Some((m, score)) if score >= hi => (first, hi) = (Some(m), (score + delta).min(INF)),
+                None if lo > -INF => lo = (lo - delta).max(-INF),
+                _ => return result,
+            }
+        }
     }
 
     /// Print the UCI info line for a finished depth.
@@ -613,7 +672,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         let (mut best, mut stable): (Option<(Move, i32)>, u32) = (None, 0);
         for depth in 1..=(max_depth.unwrap_or(64).max(1) as i32) {
             let prev_best = best.map(|(m, _)| m);
-            let result = self.search_root(pos, &accs, depth, prev_best, -INF, INF);
+            let result = self.search_window(pos, &accs, depth, best);
             if self.stopped {
                 break;
             }

@@ -17,8 +17,8 @@ fn pick_all(mut picker: MovePicker, pos: &Position, his: &QuietHistory) -> ([Mov
 fn picker_returns_every_move_once() {
     let pos = Position::from_fen(KIWIPETE).unwrap();
     let moves = generate_moves_dyn(&pos);
-    let his = [[[0; 64]; 6]; 2];
-    let (picked, n) = pick_all(MovePicker::new(None, [0; 2]), &pos, &his);
+    let his = [[[[0; 64]; 6]; 2]; 4];
+    let (picked, n) = pick_all(MovePicker::new(None, [0; 2], 0), &pos, &his);
     assert_eq!(n, moves.len());
     for &m in moves.iter() {
         assert_eq!(picked[..n].iter().filter(|&&p| p == m).count(), 1);
@@ -33,11 +33,11 @@ fn picker_orders_tt_move_good_captures_killers_history_then_bad_captures() {
     let (tt_move, k0, k1, hist) =
         (quiets.next(), quiets.next().unwrap(), quiets.next().unwrap(), quiets.next().unwrap());
     let killers = [k0, k1];
-    let mut his = [[[0; 64]; 6]; 2];
+    let mut his = [[[[0; 64]; 6]; 2]; 4];
     let (from, to, _) = decode(hist);
-    his[pos.player as usize][pos.piece_on(from)][to] = 500;
+    his[0][pos.player as usize][pos.piece_on(from)][to] = 500;
 
-    let (picked, n) = pick_all(MovePicker::new(tt_move, killers), &pos, &his);
+    let (picked, n) = pick_all(MovePicker::new(tt_move, killers, 0), &pos, &his);
     assert_eq!(Some(picked[0]), tt_move);
     let good = |m: Move| m & CAPTURE != 0 && see_ge(&pos, m, 0);
     let bad = |m: Move| m & CAPTURE != 0 && !see_ge(&pos, m, 0);
@@ -53,9 +53,22 @@ fn picker_orders_tt_move_good_captures_killers_history_then_bad_captures() {
 #[test]
 fn skipping_bad_captures_returns_only_good_ones() {
     let pos = Position::from_fen(KIWIPETE).unwrap();
-    let his = [[[0; 64]; 6]; 2];
+    let his = [[[[0; 64]; 6]; 2]; 4];
     let (picked, n) = pick_all(MovePicker::captures(), &pos, &his);
     let good = generate_captures_dyn(&pos).iter().filter(|&&m| see_ge(&pos, m, 0)).count();
     assert_eq!(n, good);
     assert!(picked[..n].iter().all(|&m| see_ge(&pos, m, 0)));
+}
+
+#[test]
+fn quiets_use_the_history_of_their_danger() {
+    let pos = Position::from_fen("4k3/8/8/8/8/8/8/4K1N1 w - - 0 1").unwrap();
+    let (attacked, safe) = (parse_move(&pos, "g1f3").unwrap(), parse_move(&pos, "g1h3").unwrap());
+    let (f3, h3) = (decode(attacked).1, decode(safe).1);
+    let mut his = [[[[0; 64]; 6]; 2]; 4];
+    his[1][0][KNIGHT][f3] = 100;
+    his[0][0][KNIGHT][h3] = 50;
+    let first = |threats| pick_all(MovePicker::new(None, [0; 2], threats), &pos, &his).0[0];
+    assert_eq!(first(1 << f3), attacked);
+    assert_eq!(first(0), safe);
 }
