@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="440" viewBox="0 0 800 440" role="img" aria-label="Elo gained by each change against the version before it" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#666666"/></marker></defs>
+<path d="M262.0 28 V434" stroke="#d0d7de" stroke-width="1"/>
+<text x="262.0" y="20" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0 Elo</text>
+<path d="M357.0 28 V434" stroke="#d0d7de" stroke-width="1"/>
+<text x="357.0" y="20" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">100</text>
+<path d="M452.0 28 V434" stroke="#d0d7de" stroke-width="1"/>
+<text x="452.0" y="20" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">200</text>
+<path d="M547.0 28 V434" stroke="#d0d7de" stroke-width="1"/>
+<text x="547.0" y="20" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">300</text>
+<path d="M642.0 28 V434" stroke="#d0d7de" stroke-width="1"/>
+<text x="642.0" y="20" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">400</text>
+<text x="250" y="50.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Late move pruning</text>
+<path d="M262 39 h68.2 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-68.2 z" fill="#257de0"/>
+<path d="M309.5 46 H358.9 M309.5 42 v8 M358.9 42 v8" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="367.9" y="50.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400">+76 +/- 26</text>
+<text x="250" y="75.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">First network, 128 neurons</text>
+<path d="M262 64 h365.5 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-365.5 z" fill="#257de0"/>
+<path d="M570.8 71 H692.3 M570.8 67 v8 M692.3 67 v8" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="701.3" y="75.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400">+389 +/- 64</text>
+<text x="250" y="100.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Network retrained on 235M positions</text>
+<path d="M262 89 h115.7 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-115.7 z" fill="#257de0"/>
+<path d="M351.3 96 H412.1 M351.3 92 v8 M412.1 92 v8" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="421.1" y="100.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400">+126 +/- 32</text>
+<text x="250" y="125.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Moves generated in stages</text>
+<path d="M262 114 h30.2 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-30.2 z" fill="#257de0"/>
+<path d="M280.1 121 H312.4 M280.1 117 v8 M312.4 117 v8" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="321.4" y="125.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400">+36 +/- 17</text>
+<text x="250" y="150.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">256 neurons</text>
+<path d="M262 139 h44.4 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-44.4 z" fill="#257de0"/>
+<path d="M291.4 146 H329.4 M291.4 142 v8 M329.4 142 v8" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="338.4" y="150.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400">+51 +/- 20</text>
+<text x="250" y="175.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Singular extensions</text>
+<path d="M262 164 h34.0 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-34.0 z" fill="#257de0"/>
+<path d="M283.9 171 H316.1 M283.9 167 v8 M316.1 167 v8" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="325.1" y="175.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400">+40 +/- 17</text>
+<text x="250" y="200.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Second thread</text>
+<path d="M262 189 h75.8 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-75.8 z" fill="#257de0"/>
+<path d="M317.1 196 H366.5 M317.1 192 v8 M366.5 192 v8" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="375.5" y="200.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400">+84 +/- 26</text>
+<text x="250" y="225.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Network retrained on 486M positions</text>
+<path d="M262 214 h19.8 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-19.8 z" fill="#257de0"/>
+<path d="M275.3 221 H296.2 M275.3 217 v8 M296.2 217 v8" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="305.2" y="225.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400">+25 +/- 11</text>
+<text x="250" y="250.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">512 neurons</text>
+<path d="M262 239 h51.1 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-51.1 z" fill="#257de0"/>
+<path d="M301.9 246 H332.3 M301.9 242 v8 M332.3 242 v8" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="341.3" y="250.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400">+58 +/- 16</text>
+<text x="250" y="275.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Search margins tuned</text>
+<path d="M262 264 h29.2 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-29.2 z" fill="#257de0"/>
+<path d="M283.9 271 H306.6 M283.9 267 v8 M306.6 267 v8" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="315.6" y="275.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400">+35 +/- 12</text>
+<text x="250" y="300.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Continuation history</text>
+<path d="M262 289 h11.2 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-11.2 z" fill="#257de0"/>
+<path d="M269.6 296 H284.8 M269.6 292 v8 M284.8 292 v8" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="293.8" y="300.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400">+16 +/- 8</text>
+<text x="250" y="325.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Network retrained on 986M positions</text>
+<path d="M262 314 h5.5 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-5.5 z" fill="#257de0"/>
+<path d="M265.8 321 H277.2 M265.8 317 v8 M277.2 317 v8" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="286.2" y="325.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400">+10 +/- 6</text>
+<text x="250" y="350.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">King buckets and extra layers</text>
+<path d="M262 339 h22.6 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-22.6 z" fill="#257de0"/>
+<path d="M279.1 346 H298.1 M279.1 342 v8 M298.1 342 v8" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="307.1" y="350.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400">+28 +/- 10</text>
+<text x="250" y="375.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Longer training</text>
+<path d="M262 364 h13.1 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-13.1 z" fill="#257de0"/>
+<path d="M271.5 371 H286.7 M271.5 367 v8 M286.7 367 v8" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="295.7" y="375.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400">+18 +/- 8</text>
+<text x="250" y="400.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">More weight on game results</text>
+<path d="M262 389 h23.5 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-23.5 z" fill="#257de0"/>
+<path d="M279.1 396 H300.0 M279.1 392 v8 M300.0 392 v8" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="309.0" y="400.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400">+29 +/- 11</text>
+<text x="250" y="425.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">More selective search</text>
+<path d="M262 414 h117.6 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-117.6 z" fill="#257de0"/>
+<path d="M365.6 421 H401.6 M365.6 417 v8 M401.6 417 v8" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="410.6" y="425.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400">+128 +/- 19</text>
+</svg>

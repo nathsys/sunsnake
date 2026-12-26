@@ -12,5 +12,6 @@
 !/desktop/
 !/boards/
 !/web/
+!/docs/
 target/
 *.wasm

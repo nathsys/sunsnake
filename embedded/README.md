@@ -19,4 +19,4 @@ The code in `main.rs` has to do three things:
 
 Then flash and start it with `cargo run --release` in that folder.
 
-The engine needs about 490 KB of flash and 128 KB of RAM with a 16 KB hash table.
+With a 16 KB hash table the engine needs 476 KB of flash and about 96 KB of RAM. Without the network that is 97 KB and 64 KB.

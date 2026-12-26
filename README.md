@@ -1,77 +1,252 @@
 # Sunsnake
 
+[![Play in your browser](https://img.shields.io/badge/Play_in-your_browser-257de0?style=for-the-badge)](https://nathsys.dev/sunsnake/)
 [![Play on lichess](https://img.shields.io/badge/Play_on-lichess-000000?style=for-the-badge&logo=lichess&logoColor=white)](https://lichess.org/@/sunsnake-engine)
+[![Blitz rating](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Flichess.org%2Fapi%2Fuser%2Fsunsnake-engine&query=%24.perfs.blitz.rating&style=for-the-badge&label=blitz%20rating&color=257de0)](https://lichess.org/@/sunsnake-engine/perf/blitz)
+[![Checks](https://img.shields.io/github/actions/workflow/status/nathsys/sunsnake/ci.yml?branch=main&style=for-the-badge&label=checks)](https://github.com/nathsys/sunsnake/actions)
 
-A small UCI chess engine in Rust with its own bitboard move generator. The engine is `no_std` and allocation-free. This engine is currently in development but can be played using the link above.
+Sunsnake is a chess engine in Rust for desktops and microcontrollers.
 
-## Features
+On a PC it works in any chess program that supports UCI. You can also [play against it in your browser](https://nathsys.dev/sunsnake/) or challenge it on Lichess, with the buttons above.
 
-Search:
-- Negamax alpha-beta with iterative deepening
-- Principal variation search with aspiration windows at the root
-- Quiescence search
-- Transposition table with depth-preferred replacement and mate score handling
-- Null-move pruning with a reduction that depends on depth and eval, outside PV nodes
-- Logarithmic late move reductions, also at the root, adjusted by history, checks and expected node type
-- Internal iterative reduction without a hash move
-- Late move, futility, history and SEE pruning of quiet moves
-- Reverse futility pruning
-- SEE pruning of losing captures
-- Check extension
-- Singular extension of the hash move
-- Draw detection by repetition and the 50-move rule
+For embedded devices it is a framework that you can build your own chess computer on. The search, the network, the UCI commands and the time control are all there and don't depend on a chip. You only write the code for the clock, the serial port and a timer. There is a [complete example](boards/nucleo-f411re) for a board with 128 KB of RAM, and [a guide](#using-another-microcontroller) for adding your own.
 
-Move ordering:
-- Hash move first, tried before any moves are generated
-- MVV-LVA for captures, with losing captures by static exchange evaluation (SEE) ordered last and skipped in quiescence search
-- Killer moves
-- History heuristic with gravity and malus, split by whether a move leaves or enters an attacked square
-- Continuation history from the previous move, on the desktop build
-- Staged move picker that generates and scores each group of moves only when it is reached
+Positions are judged by a neural network that was trained only on games the engine played against itself. The engine doesn't use the standard library, never allocates memory and has no dependencies.
 
-Evaluation:
-- NNUE, (768x4 -> 512)x2 -> (16 -> 32 -> 1)x8 on the desktop and (768 -> 256)x2 -> 1 for microcontrollers, trained with [bullet](https://github.com/jw1912/bullet) on self-play data
-- Mirrored king buckets and output layers chosen by piece count on the desktop, skipping inputs that are zero
-- Quantized i16 weights embedded in the binary, with accumulators updated from the move itself, only touching the pieces that moved
-- Accumulators updated only when a position is evaluated, and refreshed from a cache when the king changes bucket
-- Static evals kept in part of the hash table on the desktop
-- Evaluation that shrinks towards a draw as the 50-move counter rises
-- Optional hand-crafted evaluation: tapered PeSTO piece-square tables plus Texel-tuned bishop pair, pawn structure, mobility, rook file and pawn shield terms
+<img alt="A NUCLEO-F411RE in front of a screen where the output of its search scrolls by" src="docs/nucleo.webp" width="420">
 
-Training data:
-- Multithreaded self-play generator with random openings and node-limited search, writing positions with their search score and game result
+The example board thinking during a game against Stockfish.
 
-Engine:
-- `no_std` and allocation-free, with all I/O and timing behind a host trait
-- UCI protocol with mate scores
-- Pondering on the opponent's time, with the expected reply taken from the hash table
-- Time management with soft and hard limits, scaled by best-move stability
-- Hash size set with the UCI `Hash` option, allocated by the host so the engine stays allocation-free
-- Lazy SMP: helper threads share a lock-free hash table with each entry packed into one atomic word
+## Why I made it
+
+I started writing Sunsnake because I wanted to find out how chess engines "think" and what makes them so strong. It turns out that a lot of it is knowing which moves not to look at, and having a good sense of who is winning.
+
+I recently got into embedded systems, so I wanted to see if Sunsnake could also run on a microcontroller. It does, and it plays better than I expected.
+
+## How strong is it?
+
+Ratings of the Lichess bot on 26 December 2026. It runs on two cores of an Intel i5-6500T.
+
+|        | Rating | Games |
+| ------ | ------ | ----- |
+| Blitz  | 2665   | 818   |
+| Rapid  | 2627   | 62    |
+| Bullet | 2409   | 201   |
+
+One of its best wins so far is [this game](https://lichess.org/1ty2dJFv) against a bot rated 2738. Sunsnake, with the white pieces, gives up so much that it is more than a rook behind by move 24. But the black king never gets to safety, and on move 48 it is checkmate.
+
+<img alt="Replay of the game, which ends in checkmate" src="docs/replay.gif" width="360">
+
+The desktop and the microcontroller run almost the same search, with a different network:
+
+|                                          | Desktop                   | NUCLEO-F411RE      |
+| ---------------------------------------- | ------------------------- | ------------------ |
+| Processor                                | Ryzen 9 7900X, one thread | Cortex-M4, 100 MHz |
+| Hash table                               | 256 MB                    | 16 KB              |
+| Network                                  | 3.1 MB                    | 386 KB             |
+| Positions per second                     | 2.9 million               | 12,000             |
+| Depth after 5 seconds, starting position | 19                        | 10                 |
+
+## On a microcontroller
+
+<img alt="The Nucleo on a wooden chess board" src="docs/nucleo.jpg" width="480">
+
+The example board is the NUCLEO-F411RE from ST. It has 512 KB of flash, and the engine fills 476 KB of it. Most of that is the network. The hash table gets 16 KB of RAM, and most of the rest is stack for the search.
+
+It speaks UCI over the USB cable, so a chess program on the PC can use the board like any other engine.
+
+Two things were needed to make this work well. The loops that update the network are written in assembly, because the Cortex-M4 can add two 16-bit numbers in one instruction and the compiler doesn't use that by itself. That made the engine 1.9 times faster. The search also keeps an eye on the stack and stops going deeper when it is almost full.
+
+The board also played 20 games at 3+2 against Stockfish limited to 2600 Elo. It won 17, drew 2 and lost 1. One more game was cut off by a serial port problem on the PC, and was played again.
+
+## Using another microcontroller
+
+The [embedded](embedded) crate has everything that is the same on every chip. The code for the Nucleo is 68 lines, and yours will look a lot like it. The engine also compiles for the smaller Cortex-M0+ and M3, but the Nucleo is the only board it has run on so far.
+
+This is roughly what a chip needs:
+
+|                                 | With the network | Without it |
+| ------------------------------- | ---------------- | ---------- |
+| Flash                           | 476 KB           | 97 KB      |
+| RAM, with a hash table of 16 KB | 96 KB            | 64 KB      |
+
+The flash sizes are from the Nucleo, and the RAM was tested in an emulator. With less RAM the engine still runs, but it has to stop most lines early. Leaving out the network makes it a lot weaker. To do that, put `default-features = false` in the place of the `dsp` feature in `Cargo.toml`.
+
+To add a board, copy `boards/nucleo-f411re` to a new folder in `boards` and change four files:
+
+1. `memory.x` has the size of the flash and the RAM.
+2. `.cargo/config.toml` has the Rust target and the name of the chip for [probe-rs](https://probe.rs).
+3. `Cargo.toml` has the hardware library for the chip. Keep the `dsp` feature for a Cortex-M4 or M7, which turns on the assembly, and remove it for anything else.
+4. `src/main.rs` sets up the hardware and starts the engine.
+
+This is what `main.rs` comes down to. `setup` and `read_byte` are the parts you write for your chip:
+
+```rust
+/// Hash table of 16 KB.
+static TABLE: [Slot; 2048] = [const { Slot::new() }; 2048];
+
+#[interrupt]
+fn USART2() {
+    receive(read_byte());
+}
+
+#[exception]
+fn SysTick() {
+    tick();
+}
+
+#[entry]
+fn main() -> ! {
+    let serial = setup();
+    run(Board { serial, table: &TABLE, stack_end: heap_start() as usize, sleep: cortex_m::asm::wfi })
+}
+```
+
+- `receive` takes every byte that comes in over the serial port.
+- `tick` has to be called every millisecond. The engine uses it as its clock.
+- `run` plays until the power goes off. It writes its answers to `serial`, which can be anything that implements `core::fmt::Write`.
+- `stack_end` is the lowest address the stack may reach, and `sleep` waits for the next interrupt.
+
+`cargo run --release` in the new folder puts it on the board. Send `uci` over the serial port, and it should answer with `uciok`.
+
+The engine doesn't care where the commands come from. A chess computer with buttons or a sensor board can pass its moves to `receive` as UCI text and get the answer through `serial`. `run` never returns, so that code has to run in an interrupt.
+
+## How it works
+
+### Search
+
+The engine looks one move ahead, then two, then three, until its time runs out. Each round starts with the best move of the round before, which makes it much easier to skip bad moves.
+
+Most of the search code is there to avoid work. Moves that are unlikely to be good get a shallower search, and only get a full one if they turn out better than expected. Near the end of a line, quiet moves that are unlikely to change the result are skipped completely.
+
+How long it thinks depends on the position. If the best move keeps changing it takes more time, and if it stays the same it moves early.
+
+### Network
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/network-dark.svg">
+  <img alt="The desktop network, from position to score" src="docs/network-light.svg">
+</picture>
+
+The picture shows the desktop network after 1. e4 e5 2. Nf3 Nc6, from left to right:
+
+1. The network looks at the position twice, once for each side.
+2. Each side has 768 inputs, one for every kind of piece on every square. An input is 1 if that piece is there and 0 if not.
+3. The first layer turns the inputs into 512 values per side. During training, the network found out by itself what they should stand for.
+4. Two small layers compare the values of both sides.
+5. The result is a score in pawns, for the player who is to move.
+
+Nearly all of the weights are in step 3, and calculating it again for every position would be slow. But a move changes only two to four inputs. The engine keeps the 512 values of the last position and only adds and subtracts what changed.
+
+A few things are not in the picture. Step 3 has four sets of weights, and the position of your own king decides which one is used, because a knight on f5 means something different when the king is still at home than when it is in the middle of the board. Step 4 has eight sets, from endgames with a few pieces to full boards. Before step 4 the 512 values are also multiplied in pairs. Most of the results are zero, and the engine skips those.
+
+The network for microcontrollers is simpler. It has 256 values per side, one set of weights and goes straight from there to the score.
+
+### Training
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/training-dark.svg">
+  <img alt="The training loop" src="docs/training-light.svg">
+</picture>
+
+The engine plays against itself from random openings and saves the positions with its own score and the result of the game. The network learns to predict a mix of the two. A better network plays better games, and those are the training data for the next one.
+
+The current networks were trained on 986 million positions with [bullet](https://github.com/jw1912/bullet).
+
+## Results
+
+Changes that affect how it plays only go in after winning a match against the current version. The matches are sequential tests (SPRT), which stop as soon as the result is clear. That took between 166 and 6,048 games for the changes below.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gains-dark.svg">
+  <img alt="Elo gained by each change against the version before it" src="docs/gains-light.svg">
+</picture>
+
+Each bar is the gain over the version before it, in order, with the 95% error. These are games against itself, which exaggerate differences, so the numbers don't add up to a rating.
+
+Plenty of ideas didn't make it:
+
+| Idea                                          | Elo                  | What happened                                                                                         |
+| --------------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------- |
+| 1024 neurons instead of 512                   | -38&nbsp;+/-&nbsp;30 | Judges positions better, but is a quarter slower                                                      |
+| A second network that orders the moves        | -38&nbsp;+/-&nbsp;27 | Gained 29 when both sides searched the same number of positions, but lost with a clock                |
+| Training on data from Leela Chess Zero        | -2&nbsp;+/-&nbsp;9   | No better than training longer on its own games                                                       |
+| Showing the network which pieces are attacked | +7&nbsp;+/-&nbsp;12  | Measured with the same number of positions, where it needed at least 15 to make up for the lost speed |
+| Correcting the score by pawn structure        | -28&nbsp;+/-&nbsp;16 | Won its first match, then lost when combined with another change                                      |
 
 ## Building
 
 ```bash
-cargo build --release                         # NNUE evaluation, 512 hidden neurons
-cargo build --release -p sunsnake             # engine library with the 256 network for microcontrollers
-cargo build --release --no-default-features   # hand-crafted evaluation, no network file needed
+cargo build --release                         # desktop engine
+cargo build --release -p sunsnake             # engine library with the network for microcontrollers
+cargo build --release --no-default-features   # evaluation without a network
 ```
 
-The engine also runs on microcontrollers. [embedded/README.md](embedded/README.md) explains how to add a board, with [boards/nucleo-f411re](boards/nucleo-f411re) as an example.
+The desktop engine ends up in `target/release/sunsnake` and works in any chess program that supports UCI. It has two options, `Hash` in MB and `Threads`.
 
-Generate training data with `sunsnake datagen <threads> <games per thread> <output dir>`.
+To run it on the Nucleo, connect the board and use `cargo run --release` in `boards/nucleo-f411re`. This needs [probe-rs](https://probe.rs).
 
-## Currently in development
+The [browser version](https://nathsys.dev/sunsnake/) is the same engine as WebAssembly, with the network for microcontrollers. To run it yourself you need the Rust target `wasm32-unknown-unknown` and any web server:
 
-- Real-time firmware for the STM32 NUCLEO-F411RE with deadline-monotonic scheduling and response-time analysis
-- Portable firmware core with per-board memory limits (TT size, history length, search depth) for boards with 16 KB of RAM or more
-- Raspberry Pi Pico (RP2040) port
+```bash
+cd web
+cargo build --release
+cp target/wasm32-unknown-unknown/release/sunsnake_web.wasm sunsnake.wasm
+python3 -m http.server
+```
+
+`sunsnake datagen <threads> <games per thread> <output dir>` generates training data.
+
+| Folder     | Contents                                                |
+| ---------- | ------------------------------------------------------- |
+| `core`     | Board, move generation and hashing                      |
+| `engine`   | Search, evaluation, networks and UCI                    |
+| `desktop`  | Program for the PC, with threads and data generation    |
+| `embedded` | Everything a microcontroller needs, except the hardware |
+| `boards`   | One small project per board                             |
+| `web`      | The page to play against it in the browser              |
+
+## Features
+
+<details>
+<summary>Everything the engine does, in chess programming terms</summary>
+
+Search:
+
+- Negamax alpha-beta with iterative deepening, principal variation search and aspiration windows
+- Quiescence search
+- Transposition table with depth-preferred replacement, also used for static evals on the desktop
+- Null-move pruning, reverse futility pruning and razoring
+- Late move, futility, history and SEE pruning
+- Late move reductions, adjusted by history, checks and expected node type
+- Internal iterative reduction, check extension and singular extension
+- Lazy SMP with a lock-free hash table
+- Pondering
+
+Move ordering:
+
+- Hash move, captures by MVV-LVA and SEE, killer moves, then quiet moves by history
+- History split by whether a move leaves or enters an attacked square
+- Continuation history on the desktop
+- Moves are generated and scored in stages, only when they are needed
+
+Evaluation:
+
+- Desktop network: (768x4 -> 512)x2 -> (16 -> 32 -> 1)x8, with mirrored king buckets
+- Microcontroller network: (768 -> 256)x2 -> 1
+- Optional evaluation without a network: PeSTO piece-square tables with tuned terms for pawns, mobility, rooks and king safety
+
+</details>
 
 ## Credits
 
-The network is trained with [bullet](https://github.com/jw1912/bullet) by Jamie Whiting, and the inference follows the layout of its simple and multi-layer examples.
+The networks are trained with [bullet](https://github.com/jw1912/bullet) by Jamie Whiting, and the code that runs them follows the layout of its examples.
 
-The piece-square tables and piece values in `engine/src/pst.rs` are from PeSTO by Ronald Friederich, as published on the [Chess Programming Wiki](https://www.chessprogramming.org/PeSTO%27s_Evaluation_Function).
+The piece-square tables in `engine/src/pst.rs` are from PeSTO by Ronald Friederich, as published on the [Chess Programming Wiki](https://www.chessprogramming.org/PeSTO%27s_Evaluation_Function).
+
+The chess pieces in the browser version and the network picture are from [chess-art](https://github.com/maurimo/chess-art) by Maurizio Monge.
+
+The replay is made from the animation that Lichess exports for every game.
 
 ## License
 
