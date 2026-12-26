@@ -1,6 +1,7 @@
 /*
 !/.gitignore
 !/.cargo/
+!/.github/
 !/Cargo.toml
 !/LICENSE
 !/README.md

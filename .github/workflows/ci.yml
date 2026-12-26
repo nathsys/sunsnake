@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Desktop network, microcontroller network and no network.
+        build: ["--workspace", "-p sunsnake -p sunsnake-embedded", "--workspace --no-default-features"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - run: cargo clippy --release --all-targets ${{ matrix.build }} -- -D warnings
+      - run: cargo test --release ${{ matrix.build }}
+
+  board:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+          targets: thumbv7em-none-eabihf
+      - run: cargo fmt --check
+      - run: cargo fmt --check
+        working-directory: boards/nucleo-f411re
+      - run: cargo clippy --release -- -D warnings
+        working-directory: boards/nucleo-f411re
+      - run: cargo build --release
+        working-directory: boards/nucleo-f411re
