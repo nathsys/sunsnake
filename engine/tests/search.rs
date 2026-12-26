@@ -1,6 +1,7 @@
 mod common;
 use common::{Mock, parse_score};
 use sunsnake::{
+    Host,
     history::History,
     search::{Limits, MATE, Search},
     tt::Tt,
@@ -91,6 +92,49 @@ fn quit_ends_search_and_is_reported() {
 fn time_budget_ends_search() {
     let (m, _) = search_with(START_FEN, Some(Limits { soft: 25, hard: 50 }), &[]);
     assert!(m.is_some());
+}
+
+/// Host that checks the input every 64 positions and sends stop at the 20th check.
+#[derive(Default)]
+struct Eager {
+    out: String,
+    checks: u64,
+}
+
+impl std::fmt::Write for Eager {
+    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+        self.out.push_str(s);
+        Ok(())
+    }
+}
+
+impl Host for Eager {
+    const CHECK_INTERVAL: u64 = 64;
+
+    fn read_line(&mut self, buf: &mut [u8]) -> Option<usize> {
+        self.checks += 1;
+        buf[..4].copy_from_slice(b"stop");
+        (self.checks == 20).then_some(4)
+    }
+
+    fn wait_line(&mut self, _: &mut [u8]) -> Option<usize> {
+        None
+    }
+
+    fn now_ms(&self) -> u32 {
+        0
+    }
+}
+
+#[test]
+fn stop_ends_search_at_the_next_check() {
+    let mut host = Eager::default();
+    let (m, _) =
+        Search::new(&mut host, &mut History::default(), &Tt::default(), None).search(&Position::default(), None);
+    assert!(m.is_some());
+    assert_eq!(host.checks, 20, "searched on after stop");
+    let nodes = |l: &str| l.split(" nodes ").nth(1)?.split(' ').next()?.parse::<u64>().ok();
+    assert!(host.out.lines().filter_map(nodes).all(|n| n <= 20 * 64));
 }
 
 /// Stop arrives during depth 1.

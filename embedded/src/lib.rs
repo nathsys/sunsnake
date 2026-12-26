@@ -56,6 +56,9 @@ impl<W: Write> Write for Host<'_, W> {
 }
 
 impl<W: Write> sunsnake::Host for Host<'_, W> {
+    /// About 5 ms on a 100 MHz Cortex-M4.
+    const CHECK_INTERVAL: u64 = 64;
+
     fn read_line(&mut self, buf: &mut [u8]) -> Option<usize> {
         INPUT.line(buf)
     }

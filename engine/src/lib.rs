@@ -19,6 +19,9 @@ pub mod tt;
 pub mod uci;
 
 pub trait Host: core::fmt::Write {
+    /// Positions searched between two checks of the input and the time.
+    const CHECK_INTERVAL: u64 = 2048;
+
     /// Next input line if one is waiting, without blocking.
     fn read_line(&mut self, buf: &mut [u8]) -> Option<usize>;
     /// Next input line, waiting for it, or None when the input is closed.

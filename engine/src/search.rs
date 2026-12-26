@@ -318,7 +318,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
     /// Evaluate captures until none are left.
     fn quiesce(&mut self, pos: &Position, accs: &Accs, mut alpha: i32, beta: i32) -> i32 {
         self.nodes += 1;
-        if self.stopped || (self.nodes & 2047 == 0 && self.check_stop()) {
+        if self.stopped || (self.nodes % H::CHECK_INTERVAL == 0 && self.check_stop()) {
             return 0;
         }
         let stand_pat = self.eval(pos, accs);
@@ -447,7 +447,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         if ply >= MAX_PLY - 1 || self.host.stack_low() {
             return self.eval(pos, accs);
         }
-        if self.stopped || (self.nodes & 2047 == 0 && self.check_stop()) {
+        if self.stopped || (self.nodes % H::CHECK_INTERVAL == 0 && self.check_stop()) {
             return 0;
         }
         if pos.halfmove >= 100 || self.history.is_repetition(pos.hash, pos.halfmove) {
@@ -554,6 +554,9 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                 self.pvs(&child, &next, depth_m, r, alpha, beta, ply)
             };
             self.history.pop();
+            if self.stopped {
+                return 0;
+            }
 
             if score >= beta {
                 if excluded == 0 {
@@ -614,6 +617,9 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                 self.pvs(&child, &next, depth, r, alpha, beta, 0)
             };
             self.history.pop();
+            if self.stopped {
+                return None;
+            }
 
             if score >= beta {
                 return Some((m, score));
