@@ -56,13 +56,9 @@ impl MovePicker {
 
     /// Index of the best scored move in a range.
     fn best(&self, start: usize, end: usize) -> usize {
-        let mut best = start;
-        for i in start + 1..end {
-            if self.scores[i] > self.scores[best] {
-                best = i;
-            }
-        }
-        best
+        // The place in the low bits lets one maximum give both, with the first move winning a tie.
+        let keys = self.scores[start..end].iter().zip(0..).map(|(&s, i)| s << 8 | (255 - i));
+        start + 255 - (keys.max().unwrap_or(255) & 255) as usize
     }
 
     /// Moves the move at i to the front of the remaining range and returns it.

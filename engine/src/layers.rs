@@ -33,8 +33,10 @@ impl Output {
             }
         }
         let mut lanes = [0.0; 8];
-        for j in 0..L2 {
-            lanes[j % 8] += self.l3_weights[b][j] * screlu(l2[j]);
+        for (weights, vals) in self.l3_weights[b].chunks_exact(8).zip(l2.chunks_exact(8)) {
+            for j in 0..8 {
+                lanes[j] += weights[j] * screlu(vals[j]);
+            }
         }
         ((self.l3_bias[b] + lanes.iter().sum::<f32>()) * SCALE as f32) as i32
     }

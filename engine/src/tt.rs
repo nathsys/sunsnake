@@ -112,6 +112,19 @@ impl<'a> Tt<'a> {
         if self.slots.is_empty() { None } else { Some(&self.slots[hash as usize % self.slots.len()]) }
     }
 
+    /// Starts loading the slots of a position, so they are in the cache when it is searched.
+    #[inline(always)]
+    pub fn prefetch(&self, hash: Hash) {
+        #[cfg(target_arch = "x86_64")]
+        for slot in [self.slot(hash), self.eval_slot(hash)].into_iter().flatten() {
+            use core::arch::x86_64::{_MM_HINT_T0, _mm_prefetch};
+            // SAFETY: a prefetch has no effect on the program and the address is valid.
+            unsafe { _mm_prefetch::<_MM_HINT_T0>((&raw const *slot).cast()) };
+        }
+        #[cfg(not(target_arch = "x86_64"))]
+        let _ = hash;
+    }
+
     pub fn probe(&self, hash: Hash) -> Option<Entry> {
         let (e, k, _) = unpack(self.slot(hash)?.load());
         if k == key(hash) && e.mv != 0 { Some(e) } else { None }

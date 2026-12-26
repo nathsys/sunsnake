@@ -37,6 +37,8 @@ pub struct Position {
     pub player: Player,
     pub hash: Hash,
     pub halfmove: u8,
+    /// Piece on every square.
+    board: [u8; 64],
 }
 
 impl Default for Position {
@@ -96,12 +98,22 @@ impl Position {
     /// Builds up the position from FEN string.
     pub fn from_fen(fen: &str) -> Option<Self> {
         let (mut f, mut s) = (fen.split_whitespace(), 64usize);
-        let mut p =
-            Position { pieces: [0; 6], color: [0; 2], occ: 0, data: 0, player: Player::White, hash: 0, halfmove: 0 };
+        let mut p = Position {
+            pieces: [0; 6],
+            color: [0; 2],
+            occ: 0,
+            data: 0,
+            player: Player::White,
+            hash: 0,
+            halfmove: 0,
+            board: [NONE as u8; 64],
+        };
         for c in f.next()?.chars().filter(|&c| c != '/') {
             s = s.checked_sub(c.to_digit(9).unwrap_or(1) as usize)?;
             if !c.is_ascii_digit() {
-                p.toggle(c.is_ascii_lowercase() as usize, "pnbrqk".find(c.to_ascii_lowercase())?, s);
+                let piece = "pnbrqk".find(c.to_ascii_lowercase())?;
+                p.toggle(c.is_ascii_lowercase() as usize, piece, s);
+                p.board[s] = piece as u8;
             }
         }
         p.player = match f.next()? {
@@ -139,7 +151,7 @@ impl Position {
     /// Returns piece type on given square s.
     #[inline(always)]
     pub fn piece_on(&self, s: Square) -> usize {
-        (0..6).fold(NONE, |r, t| if self.pieces[t] >> s & 1 != 0 { t } else { r })
+        self.board[s & 63] as usize
     }
 
     /// Computes the hash for the current state.
@@ -213,6 +225,9 @@ pub fn make_move<P: Side>(p: &mut Position, m: Move) {
     p.halfmove = if moved == PAWN || captured != NONE { 0 } else { p.halfmove.saturating_add(1) };
     let placed = if flag & PROMOTION != 0 { KNIGHT + (flag & 3) as usize } else { moved };
     p.hash ^= p.toggle(P::C, moved, from) ^ p.toggle(P::C, placed, to) ^ data_key(p.data) ^ BLACK_KEY;
+    p.board[captured_on & 63] = NONE as u8;
+    p.board[from & 63] = NONE as u8;
+    p.board[to & 63] = placed as u8;
     if captured != NONE {
         p.hash ^= p.toggle(P::C ^ 1, captured, captured_on);
     }
@@ -220,6 +235,8 @@ pub fn make_move<P: Side>(p: &mut Position, m: Move) {
         let (rook_from, rook_to) = if flag == CASTLE_K { (H1, F1) } else { (A1, D1) };
         let back = RANK_8_OFFSET * P::C;
         p.hash ^= p.toggle(P::C, ROOK, back + rook_from) ^ p.toggle(P::C, ROOK, back + rook_to);
+        p.board[back + rook_from] = NONE as u8;
+        p.board[back + rook_to] = ROOK as u8;
     }
     p.data &= CASTLE_RIGHTS[from] & CASTLE_RIGHTS[to];
     if flag == DOUBLE_PUSH && pawn_attacks::<P>(1 << ((from + to) / 2)) & p.pieces_of(P::C ^ 1)[PAWN] != 0 {

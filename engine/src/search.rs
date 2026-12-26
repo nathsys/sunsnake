@@ -314,6 +314,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         while let Some(cap) = picker.next(pos, &self.his_heur, None) {
             let mut child = *pos;
             make_move_dyn(&mut child, cap);
+            self.tt.prefetch(child.hash);
             let next = child_accs(pos, cap, accs);
             let score = -self.quiesce(&child, &next, -beta, -alpha);
             if score >= beta {
@@ -505,6 +506,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
 
             let mut child = *pos;
             make_move_dyn(&mut child, m);
+            self.tt.prefetch(child.hash);
             let next = child_accs(pos, m, accs);
             let (_, to, _) = decode(m);
             self.cont.follow(ply as usize + 1, child.piece_on(to), to);
@@ -566,6 +568,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             let Some(m) = picker.next(pos, &self.his_heur, None) else { break };
             let mut child = *pos;
             make_move_dyn(&mut child, m);
+            self.tt.prefetch(child.hash);
             let next = child_accs(pos, m, accs);
             let (_, to, _) = decode(m);
             self.cont.follow(1, child.piece_on(to), to);
