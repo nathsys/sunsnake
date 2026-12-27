@@ -157,6 +157,8 @@ A few things are not in the picture. Step 3 has four sets of weights, and the po
 
 The network for microcontrollers is simpler. It has 256 values per side, one set of weights and goes straight from there to the score.
 
+You can watch the small network at work in the [browser version](https://nathsys.dev/sunsnake/) by turning on "Show the network".
+
 ### Training
 
 <picture>
