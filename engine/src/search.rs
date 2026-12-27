@@ -544,7 +544,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         }
 
         // Reverse futility pruning. Only low depth, not in check, non-mate scores.
-        let margin = rfp_margin(depth - improving as i32);
+        let margin = rfp_margin(depth, improving);
         let prune = depth <= RFP_MAX_DEPTH && !in_check && !pv && excluded == 0 && beta < MATE - MAX_PLY;
         if prune && eval - margin >= beta {
             return (eval + beta) / 2;

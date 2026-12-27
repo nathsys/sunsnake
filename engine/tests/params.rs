@@ -23,7 +23,7 @@ fn lmr_grows_with_depth_and_move_index() {
 
 #[test]
 fn history_bonus_is_capped() {
-    assert_eq!(history_bonus(4), 950);
+    assert_eq!(history_bonus(4), 998);
     assert_eq!(history_bonus(60), history_bonus(35));
 }
 

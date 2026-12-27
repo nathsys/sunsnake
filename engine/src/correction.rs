@@ -14,9 +14,9 @@ impl Correction {
         Self([[0; SLOTS]; 2])
     }
 
-    /// Centipawns to add to the eval, at most 32.
+    /// Centipawns to add to the eval, at most 35.
     pub fn get(&self, pos: &Position) -> i32 {
-        self.0[pos.player as usize][slot(pos)] as i32 / 32
+        self.0[pos.player as usize][slot(pos)] as i32 / 29
     }
 
     /// Moves the correction towards the difference between the search score and the eval.

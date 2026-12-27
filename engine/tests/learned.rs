@@ -25,7 +25,7 @@ fn correction_follows_the_error_for_the_same_pieces() {
         learned.correction.update(&pos, 50, 8);
     }
     let up = learned.correction.get(&pos);
-    assert!(up > 0 && up <= 32, "got {up}");
+    assert!(up > 0 && up <= 35, "got {up}");
     // Pawns do not matter, the side to move and the knight do.
     assert_eq!(learned.correction.get(&fen("4k3/8/8/8/8/2N5/PP6/4K3 w - - 0 1")), up);
     assert_eq!(learned.correction.get(&fen("4k3/pp6/8/8/8/2N5/PP6/4K3 b - - 0 1")), 0);
