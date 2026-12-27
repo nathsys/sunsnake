@@ -16,6 +16,7 @@ let moves = [];
 let names = [];
 let chosen = null;
 let thinking = false;
+let best = null;
 let state;
 
 /** Board, legal moves and result after some moves. */
@@ -89,16 +90,46 @@ function play(move) {
 /** Lets the engine move when it is its turn. */
 function next() {
   thinking = state.result === 'none' && state.turn !== human;
-  if (thinking) worker.postMessage(`position startpos${moves.length ? ' moves ' + moves.join(' ') : ''}\ngo ${$('time').value}\n`);
+  if (thinking) worker.postMessage({ moves, go: $('time').value });
   history.replaceState(null, '', '#' + (human === 'b' ? 'black,' : '') + moves.join(','));
   draw();
+}
+
+/** Draws an arrow over the board for a move. */
+function drawArrow(move) {
+  const [x, y, toX, toY] = [move.slice(0, 2), move.slice(2, 4)].flatMap((square) => {
+    const at = human === 'w' ? index(square) : 63 - index(square);
+    return [at % 8 + 0.5, Math.floor(at / 8) + 0.5];
+  });
+  const length = Math.hypot(toX - x, toY - y);
+  const angle = Math.atan2(toY - y, toX - x) * 180 / Math.PI;
+  const path = `M 0 -0.09 H ${length - 0.4} V -0.27 L ${length} 0 L ${length - 0.4} 0.27 V 0.09 H 0 Z`;
+  $('arrow')?.remove();
+  $('board').insertAdjacentHTML('beforeend', `<svg id="arrow" viewBox="0 0 8 8"><path d="${path}" transform="translate(${x} ${y}) rotate(${angle})"/></svg>`);
+}
+
+/** Shows the moves the engine expects from here. */
+function showLine(line) {
+  let before = state;
+  const words = line.map((move, i) => {
+    const after = read([...moves, ...line.slice(0, i + 1)]);
+    const ply = moves.length + i;
+    const number = ply % 2 === 0 ? `${ply / 2 + 1}.\u00a0` : i === 0 ? `${(ply + 1) / 2}...\u00a0` : '';
+    const word = number + name(before, move, after);
+    before = after;
+    return word;
+  });
+  $('line').textContent = words.join(' ');
 }
 
 /** Shows a line of the search. */
 function show(line) {
   const word = (key) => line.match(new RegExp(` ${key} (-?\\w+)`))?.[1];
   if (line.startsWith('bestmove') && thinking) return play(line.split(' ')[1]);
+  if (line.startsWith('line') && thinking) return showLine([best, ...line.split(' ').slice(1)]);
   if (!line.startsWith('info') || !word('depth')) return;
+  best = word('pv');
+  drawArrow(best);
   const sign = state.turn === 'w' ? 1 : -1;
   const mate = word('mate');
   const score = mate ? Math.sign(mate) * sign * 100 : (word('cp') / 100) * sign;
@@ -121,6 +152,7 @@ function start(color, list = []) {
   state = read([]);
   for (const id of ['cp', 'depth', 'nodes', 'nps']) $(id).textContent = '-';
   $('score').firstElementChild.style.height = '50%';
+  $('line').textContent = '';
   for (const move of list) {
     if (!state.legal.includes(move)) break;
     const after = read([...moves, move]);
@@ -159,6 +191,7 @@ $('board').onpointerup = (event) => {
   const square = squareAt(event);
   if (chosen && square && square !== chosen) tryMove(chosen, square);
 };
+$('thoughts').onchange = () => document.body.classList.toggle('quiet', !$('thoughts').checked);
 $('new-white').onclick = () => start('w');
 $('new-black').onclick = () => start('b');
 $('undo').onclick = () => start(human, moves.slice(0, state.turn === human ? -2 : -1));

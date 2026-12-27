@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Play against Sunsnake</title>
+<meta name="description" content="A chess engine in Rust that runs in your browser and on microcontrollers.">
+<meta property="og:title" content="Play against Sunsnake">
+<meta property="og:description" content="A chess engine in Rust that runs in your browser and on microcontrollers.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://nathsys.dev/sunsnake/">
+<meta property="og:image" content="https://nathsys.dev/sunsnake/preview.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="pieces/wN.svg">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="page.js"></script>
@@ -30,6 +39,7 @@
         <option value="movetime 5000">5 seconds</option>
       </select>
     </label>
+    <label>Show what it thinks <input type="checkbox" id="thoughts" autocomplete="off" checked></label>
     <ol id="moves"></ol>
     <dl id="info">
       <dt>Score</dt><dd id="cp">-</dd>
@@ -37,6 +47,7 @@
       <dt>Positions</dt><dd id="nodes">-</dd>
       <dt>Per second</dt><dd id="nps">-</dd>
     </dl>
+    <p id="expected">Expects <span id="line"></span></p>
     <p class="note">The engine runs in your browser, with the same small network as on a <a href="https://github.com/nathsys/sunsnake">microcontroller</a>.</p>
   </aside>
 </main>

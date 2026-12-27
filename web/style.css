@@ -25,6 +25,11 @@ main { display: flex; flex-wrap: wrap; justify-content: center; gap: 32px; paddi
 .square.target::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: #1c2a3a66; }
 .square.target.taken::after { inset: 4%; background: none; border: 4px solid #1c2a3a66; }
 .square img, #choose img { position: absolute; inset: 4%; width: 92%; height: 92%; pointer-events: none; }
+#arrow { position: absolute; inset: 0; pointer-events: none; fill: #1b5fae; opacity: 0.8; }
+.quiet #arrow, .quiet #expected { display: none; }
+#expected { min-height: 4.5em; color: var(--soft); }
+#expected:has(#line:empty) { visibility: hidden; }
+#line { color: var(--ink); font-weight: 600; }
 .name { position: absolute; font-size: 11px; line-height: 1; color: #33475c; pointer-events: none; }
 .name.file { right: 3px; bottom: 3px; }
 .name.rank { left: 3px; top: 3px; }
