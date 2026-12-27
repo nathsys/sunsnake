@@ -5,6 +5,8 @@ use crate::see::see_ge;
 /// Quiet move scores by danger, side, piece and target square.
 pub type QuietHistory = [[[[i16; 64]; 6]; 2]; 4];
 pub type ContHistory = [[i16; 64]; 6];
+/// Up to four more tables that score the quiet moves of a position.
+pub type ContTables<'a> = [Option<&'a ContHistory>; 4];
 
 const TT: u8 = 0;
 const GENERATE: u8 = 1;
@@ -102,7 +104,7 @@ impl MovePicker {
     }
 
     /// Returns the next move, or None when every move has been handed out.
-    pub fn next(&mut self, pos: &Position, his: &QuietHistory, cont: [Option<&ContHistory>; 2]) -> Option<Move> {
+    pub fn next(&mut self, pos: &Position, his: &QuietHistory, cont: ContTables) -> Option<Move> {
         loop {
             match self.stage {
                 TT => {

@@ -149,7 +149,8 @@ pub fn run(threads: usize, games: usize, dir: &Path) -> io::Result<()> {
     std::thread::scope(|scope| {
         for t in 0..threads {
             let path = dir.join(format!("data_{seed}_{t}.txt"));
-            scope.spawn(move || -> io::Result<()> {
+            let builder = std::thread::Builder::new().stack_size(crate::SEARCH_STACK);
+            builder.spawn_scoped(scope, move || -> io::Result<()> {
                 let mut rng = Rng(seed ^ (t as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
                 let tt_buf: Vec<Slot> = (0..TT_ENTRIES).map(|_| Slot::default()).collect();
                 let mut out = BufWriter::new(File::create(&path)?);
@@ -160,8 +161,8 @@ pub fn run(threads: usize, games: usize, dir: &Path) -> io::Result<()> {
                     }
                 }
                 out.flush()
-            });
+            })?;
         }
-    });
-    Ok(())
+        Ok(())
+    })
 }

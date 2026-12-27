@@ -117,6 +117,22 @@ fn from_tt(score: i32, ply: i32) -> i32 {
     }
 }
 
+/// Whether a quiet move attacks the enemy king from its new square.
+fn attacks_king(pos: &Position, m: Move) -> bool {
+    let (from, to, _) = decode(m);
+    let occ = pos.occ & !(1 << from);
+    let seen = match (pos.piece_on(from), pos.player) {
+        (PAWN, Player::White) => pawn_attacks::<White>(1 << to),
+        (PAWN, Player::Black) => pawn_attacks::<Black>(1 << to),
+        (KNIGHT, _) => knight_attacks(to),
+        (BISHOP, _) => bishop_attacks(to, occ),
+        (ROOK, _) => rook_attacks(to, occ),
+        (QUEEN, _) => bishop_attacks(to, occ) | rook_attacks(to, occ),
+        _ => 0,
+    };
+    seen & pos.pieces_of(pos.player as usize ^ 1)[KING] != 0
+}
+
 pub struct Search<'a, 'b, H: Host> {
     host: &'a mut H,
     /// Hashes of earlier positions.
@@ -145,6 +161,8 @@ pub struct Search<'a, 'b, H: Host> {
     /// Reduction of the move that led to each ply.
     reductions: [i32; MAX_PLY as usize + 1],
     root_depth: i32,
+    /// Width of the window at the root.
+    root_window: i32,
     /// Nodes spent on the best root move.
     best_nodes: u64,
     cache: RefreshCache,
@@ -186,6 +204,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             evals: [-INF; MAX_PLY as usize],
             reductions: [0; MAX_PLY as usize + 1],
             root_depth: 0,
+            root_window: 1,
             best_nodes: 0,
             #[cfg(feature = "nnue")]
             cache: RefreshCache::new(&NET),
@@ -314,10 +333,10 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         self.learned.quiet[danger(self.threats[ply], from, to)][pos.player as usize][pos.piece_on(from)][to] as i32
     }
 
-    /// Static eval for the side to move, smaller as the fifty-move rule gets closer and corrected by earlier searches.
+    /// Static eval for the side to move, smaller as pieces come off and the fifty-move rule gets closer, and corrected by earlier searches.
     fn eval(&mut self, pos: &Position, accs: &Accs) -> i32 {
         let eval = self.full_eval(pos, accs) * (FIFTY_SCALE - pos.halfmove as i32) / FIFTY_SCALE;
-        eval + self.learned.correction.get(pos)
+        eval * (100 + pos.occ.count_ones() as i32) / 132 + self.learned.correction.get(pos)
     }
 
     /// Remembers how far the eval was off, unless the score is a mate.
@@ -337,7 +356,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         eval
     }
 
-    /// Evaluate captures until none are left.
+    /// Evaluate the best few captures until none are left.
     fn quiesce(&mut self, pos: &Position, accs: &Accs, mut alpha: i32, beta: i32) -> i32 {
         self.nodes += 1;
         if self.stopped || (self.nodes % H::CHECK_INTERVAL == 0 && self.check_stop()) {
@@ -351,7 +370,8 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         }
         let mut best = stand_pat;
         let mut picker = MovePicker::captures();
-        while let Some(cap) = picker.next(pos, &self.learned.quiet, [None; 2]) {
+        for _ in 0..QUIESCE_MAX_CAPTURES {
+            let Some(cap) = picker.next(pos, &self.learned.quiet, [None; 4]) else { break };
             let mut child = *pos;
             make_move_dyn(&mut child, cap);
             self.tt.prefetch(child.hash);
@@ -381,6 +401,14 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                 _ => false,
             };
         (Some(e.mv), usable.then_some(score))
+    }
+
+    /// A score a bit above beta when a slightly shallower stored search beat beta by a lot.
+    fn stored_cut(&self, hash: Hash, depth: i32, beta: i32) -> Option<i32> {
+        let e = self.tt.probe(hash)?;
+        let (score, cut) = (e.score as i32, beta + STORED_CUT_MARGIN);
+        let mate = beta.abs().max(score) >= MATE - MAX_PLY;
+        (!mate && e.bound != UPPER && e.depth as i32 >= depth - 4 && score >= cut).then_some(cut)
     }
 
     /// Whether passing the turn still fails high, so the node can be pruned.
@@ -420,9 +448,10 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         self.excluded[p] = m;
         let score = self.negamax(pos, accs, (depth - 1) / 2, s_beta - 1, s_beta, ply);
         self.excluded[p] = 0;
-        // Two extra depths when the other moves are far worse, but not forever.
+        // Two extra depths when the other moves are far worse, or three for a quiet move, but not forever.
         let double = !pv && score < s_beta - DOUBLE_MARGIN && ply < 2 * self.root_depth;
-        if score < s_beta { 1 + double as i32 } else { 0 }
+        let triple = double && m & (CAPTURE | PROMOTION) == 0 && score < s_beta - TRIPLE_MARGIN;
+        if score < s_beta { 1 + double as i32 + triple as i32 } else { 0 }
     }
 
     /// Late move reduction for a quiet move, smaller for killers and good history.
@@ -506,6 +535,17 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         if pos.halfmove >= 100 || self.history.is_repetition(pos.hash, pos.halfmove) {
             return 0;
         }
+        // Going back to an earlier position is at least a draw.
+        if cfg!(feature = "cont-history") && alpha < 0 && self.history.can_repeat(pos) {
+            alpha = 0;
+            if alpha >= beta {
+                return alpha;
+            }
+        }
+        // Killers of another part of the tree say little here.
+        if let Some(killers) = self.killers.get_mut(ply as usize + 2) {
+            *killers = [0; 2];
+        }
         let in_check = pos.in_check();
         // Perform an extra depth if position is in check.
         let depth = if in_check { depth + 1 } else { depth };
@@ -530,6 +570,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         let p = ply as usize;
         let eval = if in_check { -INF } else { self.eval(pos, accs) };
         self.evals[p] = eval;
+        self.learned.cont.enter(p, pos);
         let before = if ply >= 2 { self.evals[p - 2] } else { -INF };
         let improving = !in_check && before != -INF && eval > before;
 
@@ -563,6 +604,10 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             return beta;
         }
 
+        if let (Some(score), 0, false) = (self.stored_cut(pos.hash, depth, beta), excluded, pv) {
+            return score;
+        }
+
         // Move loop.
         let tt_move = tt_move.filter(|&m| is_legal_dyn(pos, m));
         let extension = self.extension(pos, accs, depth, ply, tt_move, pv);
@@ -585,12 +630,14 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             }
             // Singular extension of the TT move.
             let depth_m = if Some(m) == tt_move { depth + extension } else { depth };
-            // Pruning of unlikely moves.
+            // Pruning of unlikely moves, once there is one that does not get mated.
+            let may_skip = !in_check && best_score > -(MATE - MAX_PLY);
             let quiet = m & (CAPTURE | PROMOTION) == 0;
-            if quiet && !in_check && i > 0 && self.skip_quiet(pos, m, i, depth, p, eval, alpha, improving) {
+            let skip = |s: &Self| s.skip_quiet(pos, m, i, depth, p, eval, alpha, improving) && !attacks_king(pos, m);
+            if may_skip && quiet && skip(self) {
                 continue;
             }
-            if m & CAPTURE != 0 && !in_check && i > 0 && self.skip_capture(pos, m, depth, eval, alpha) {
+            if may_skip && m & CAPTURE != 0 && self.skip_capture(pos, m, depth, eval, alpha) {
                 continue;
             }
 
@@ -609,8 +656,9 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             } else {
                 let reduce = i >= LMR_MIN_MOVE && depth >= LMR_MIN_DEPTH && quiet && !in_check;
                 let r = if reduce {
-                    // Less for checks and more when the TT move is a capture.
-                    let extra = if child.in_check() { -1 } else { noisy_tt as i32 };
+                    // Less for checks, more when the TT move is a capture or alpha came close to beta.
+                    let narrow = pv && (beta - alpha) * 2 < self.root_window;
+                    let extra = if child.in_check() { -1 } else { noisy_tt as i32 } + narrow as i32;
                     (self.reduction(pos, m, i, depth, p, pv) + extra).clamp(0, depth - 2)
                 } else {
                     0
@@ -667,12 +715,13 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         mut alpha: i32,
         beta: i32,
     ) -> Option<(Move, i32)> {
+        self.root_window = beta - alpha;
         let mut ret = None;
         let in_check = pos.in_check();
         let threats = self.find_threats(pos, 0);
         let mut picker = MovePicker::new(prev_best, [0; 2], threats);
         for i in 0usize.. {
-            let Some(m) = picker.next(pos, &self.learned.quiet, [None; 2]) else { break };
+            let Some(m) = picker.next(pos, &self.learned.quiet, [None; 4]) else { break };
             let before = self.nodes;
             let mut child = *pos;
             make_move_dyn(&mut child, m);

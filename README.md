@@ -51,7 +51,7 @@ The desktop and the microcontroller run almost the same search, with a different
 
 <img alt="The Nucleo on a wooden chess board" src="docs/nucleo.jpg" width="480">
 
-The example board is the NUCLEO-F411RE from ST. It has 512 KB of flash, and the engine fills 476 KB of it. Most of that is the network. The hash table gets 16 KB of RAM, and most of the rest is stack for the search.
+The example board is the NUCLEO-F411RE from ST. It has 512 KB of flash, and the engine fills 479 KB of it. Most of that is the network. The hash table gets 16 KB of RAM, and most of the rest is stack for the search.
 
 It speaks UCI over the USB cable, so a chess program on the PC can use the board like any other engine.
 
@@ -233,13 +233,14 @@ python3 -m http.server
 Search:
 
 - Negamax alpha-beta with iterative deepening, principal variation search and aspiration windows
-- Quiescence search
+- Quiescence search over the best three captures
 - Transposition table with depth-preferred replacement, also used for static evals on the desktop
 - Null-move pruning, reverse futility pruning and razoring
 - Late move, futility, history and SEE pruning, stricter when the eval is not improving
 - Late move reductions, adjusted by history, checks and expected node type
-- Internal iterative reduction, check extension and singular extension, up to two depths
+- Internal iterative reduction, check extension and singular extension, up to three depths
 - Depth adjusted by how the eval changed after a reduced move, and by how far a move beat expectations
+- Repetitions seen one move early on the desktop
 - Lazy SMP with a lock-free hash table
 - Pondering
 
@@ -247,7 +248,7 @@ Move ordering:
 
 - Hash move, captures by MVV-LVA and SEE, killer moves, then quiet moves by history
 - History split by whether a move leaves or enters an attacked square
-- Continuation history over the last two moves on the desktop
+- Continuation history over the last three moves and history by pawn structure on the desktop
 - Histories are kept between the moves of a game
 - Moves are generated and scored in stages, only when they are needed
 

@@ -18,8 +18,13 @@ const CASTLE_RIGHTS: [u8; 64] = {
     t
 };
 
-fn piece_key(c: usize, piece: usize, s: Square) -> Hash {
+const fn piece_key(c: usize, piece: usize, s: Square) -> Hash {
     key((c * 6 + piece) * 64 + s)
+}
+
+/// How a move of a piece to an empty square changes the hash.
+pub(crate) const fn move_change(c: usize, piece: usize, from: Square, to: Square) -> Hash {
+    piece_key(c, piece, from) ^ piece_key(c, piece, to) ^ BLACK_KEY
 }
 
 fn data_key(data: u8) -> Hash {

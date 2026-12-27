@@ -84,3 +84,30 @@ fn pushing_past_capacity_does_not_panic() {
     }
     h.pop();
 }
+
+#[test]
+fn a_move_that_repeats_is_seen_one_move_early() {
+    let (mut p, mut h) = (Position::default(), History::default());
+    play(&mut p, &mut h, &["g1f3", "g8f6", "f3g1"]);
+    assert!(h.can_repeat(&p), "f6g8 goes back to the start");
+    play(&mut p, &mut h, &["b8c6"]);
+    assert!(!h.can_repeat(&p));
+}
+
+#[test]
+fn a_blocked_way_back_does_not_repeat() {
+    let mut h = History::default();
+    let open = Position::from_fen("4k3/8/8/8/8/8/8/R3K3 b - - 9 1").unwrap();
+    let mut p = Position::from_fen("4k3/8/8/8/8/8/8/3RK3 w - - 9 1").unwrap();
+    for x in [open.hash, 1, 2] {
+        h.push(x);
+    }
+    assert!(h.can_repeat(&p), "d1a1 goes back");
+    p = Position::from_fen("4k3/8/8/8/8/8/8/1N1RK3 w - - 9 1").unwrap();
+    let blocked = Position::from_fen("4k3/8/8/8/8/8/8/RN2K3 b - - 9 1").unwrap();
+    h.clear();
+    for x in [blocked.hash, 1, 2] {
+        h.push(x);
+    }
+    assert!(!h.can_repeat(&p), "the knight on b1 is in the way");
+}
