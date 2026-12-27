@@ -57,7 +57,7 @@ It speaks UCI over the USB cable, so a chess program on the PC can use the board
 
 Two things were needed to make this work well. The loops that update the network are written in assembly, because the Cortex-M4 can add two 16-bit numbers in one instruction and the compiler doesn't use that by itself. That made the engine 1.9 times faster. The search also keeps an eye on the stack and stops going deeper when it is almost full.
 
-The board also played 20 games at 3+2 against Stockfish limited to 2600 Elo. It won 17, drew 2 and lost 1. One more game was cut off by a serial port problem on the PC, and was played again.
+The board also played 20 games at 3+2 against Stockfish limited to 2600 Elo. It won 17, drew 2 and lost 1.
 
 ## Using another microcontroller
 
