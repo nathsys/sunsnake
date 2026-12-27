@@ -11,7 +11,7 @@
 * { box-sizing: border-box; margin: 0; }
 body { background: var(--back); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
 main { display: flex; flex-wrap: wrap; justify-content: center; gap: 32px; padding: 24px 16px; }
-#game { display: flex; gap: 10px; width: min(100%, 86vh, 720px); }
+#game { display: flex; align-self: flex-start; gap: 10px; width: min(100%, 86vh, 720px); }
 #score { width: 14px; border: 1px solid var(--line); background: #2b2f34; position: relative; flex: none; }
 #score div { position: absolute; bottom: 0; width: 100%; height: 50%; background: #f4f4f4; transition: height 0.3s; }
 #score.flipped div { bottom: auto; top: 0; }
