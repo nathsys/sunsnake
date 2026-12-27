@@ -17,6 +17,8 @@ let names = [];
 let chosen = null;
 let thinking = false;
 let best = null;
+let coach = null;
+let hint = null;
 let state;
 
 /** Board, legal moves and result after some moves. */
@@ -76,6 +78,29 @@ function draw() {
   $('undo').disabled = moves.length < (human === 'w' ? 1 : 2);
   const win = state.turn === human ? 'Checkmate, Sunsnake wins' : 'Checkmate, you win!';
   $('status').textContent = state.result === 'checkmate' ? win : results[state.result] ?? (thinking ? 'Sunsnake is thinking' : 'Your move');
+  if (hint) showHint();
+}
+
+/** Shows the best move for the player. */
+function showHint() {
+  drawArrow(hint, 'hint');
+  $('status').textContent = `Your move, best is ${name(state, hint, read([...moves, hint]))}`;
+}
+
+/** Looks for the best move for the player, in its own worker so the game doesn't wait for it. */
+function advise() {
+  if (coach) coach.onmessage = null;
+  coach?.terminate();
+  coach = hint = null;
+  if (thinking || state.result !== 'none' || !$('advice').checked) return;
+  coach = new Worker('worker.js', { type: 'module' });
+  coach.onmessage = ({ data }) => {
+    const move = data.match(/^info .* pv (\w+)/)?.[1];
+    if (!move) return;
+    hint = move;
+    showHint();
+  };
+  coach.postMessage({ moves, go: 'movetime 1000' });
 }
 
 function play(move) {
@@ -91,12 +116,13 @@ function play(move) {
 function next() {
   thinking = state.result === 'none' && state.turn !== human;
   if (thinking) worker.postMessage({ moves, go: $('time').value });
+  advise();
   history.replaceState(null, '', '#' + (human === 'b' ? 'black,' : '') + moves.join(','));
   draw();
 }
 
 /** Draws an arrow over the board for a move. */
-function drawArrow(move) {
+function drawArrow(move, kind = '') {
   const [x, y, toX, toY] = [move.slice(0, 2), move.slice(2, 4)].flatMap((square) => {
     const at = human === 'w' ? index(square) : 63 - index(square);
     return [at % 8 + 0.5, Math.floor(at / 8) + 0.5];
@@ -105,7 +131,7 @@ function drawArrow(move) {
   const angle = Math.atan2(toY - y, toX - x) * 180 / Math.PI;
   const path = `M 0 -0.09 H ${length - 0.4} V -0.27 L ${length} 0 L ${length - 0.4} 0.27 V 0.09 H 0 Z`;
   $('arrow')?.remove();
-  $('board').insertAdjacentHTML('beforeend', `<svg id="arrow" viewBox="0 0 8 8"><path d="${path}" transform="translate(${x} ${y}) rotate(${angle})"/></svg>`);
+  $('board').insertAdjacentHTML('beforeend', `<svg id="arrow" class="${kind}" viewBox="0 0 8 8"><path d="${path}" transform="translate(${x} ${y}) rotate(${angle})"/></svg>`);
 }
 
 /** Shows the moves the engine expects from here. */
@@ -192,6 +218,10 @@ $('board').onpointerup = (event) => {
   if (chosen && square && square !== chosen) tryMove(chosen, square);
 };
 $('thoughts').onchange = () => document.body.classList.toggle('quiet', !$('thoughts').checked);
+$('advice').onchange = () => {
+  advise();
+  draw();
+};
 $('new-white').onclick = () => start('w');
 $('new-black').onclick = () => start('b');
 $('undo').onclick = () => start(human, moves.slice(0, state.turn === human ? -2 : -1));
