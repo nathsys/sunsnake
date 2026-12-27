@@ -2,12 +2,14 @@
 #[cfg(feature = "nnue")]
 mod buckets;
 mod continuation;
+mod correction;
 #[cfg(feature = "dsp")]
 mod dsp;
 pub mod eval;
 pub mod history;
 #[cfg(feature = "big-net")]
 mod layers;
+pub mod learned;
 #[cfg(feature = "nnue")]
 pub mod nnue;
 pub mod params;

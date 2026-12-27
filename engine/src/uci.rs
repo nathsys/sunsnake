@@ -1,3 +1,4 @@
+use crate::learned::Learned;
 use crate::params::{hard_limit, soft_limit};
 use crate::search::{Limits, Search};
 use crate::tt::{Slot, Tt};
@@ -28,6 +29,7 @@ impl Default for Options {
 pub struct Game<'a> {
     pub pos: Position,
     pub history: History,
+    pub learned: Learned,
     pub tt: Tt<'a>,
     pub options: Options,
     /// Set when the hash size changed and the table must be reallocated.
@@ -38,6 +40,7 @@ impl<'a> Game<'a> {
     fn reset(&mut self) {
         self.pos.reset();
         self.history.clear();
+        self.learned = Learned::new();
         self.tt.clear();
     }
 }
@@ -139,11 +142,12 @@ fn go<H: Host>(host: &mut H, game: &mut Game, args: &str) -> (Option<Move>, bool
     let history = game.history.clone();
     // Helpers search the same position until the main search ends, sharing what they find through the table.
     let helper = |_: usize| {
-        Search::new(&mut Quiet, &mut history.clone(), tt, None).with_shared_stop(&stop).search(&pos, None);
+        let (mut history, mut learned) = (history.clone(), Learned::new());
+        Search::new(&mut Quiet, &mut history, &mut learned, tt, None).with_shared_stop(&stop).search(&pos, None);
     };
     let mut result = (None, false);
     host.parallel(game.options.threads, &helper, &mut |host| {
-        let search = Search::new(host, &mut game.history, tt, budget);
+        let search = Search::new(host, &mut game.history, &mut game.learned, tt, budget);
         let mut search = if ponder { search.pondering() } else { search };
         result = search.search(&pos, depth);
         stop.store(true, Relaxed);

@@ -6,7 +6,7 @@
 <path d="M193 58.0 L219 58.0" stroke="#666666" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
 <rect x="224" y="20" width="178" height="76" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
 <text x="313.0" y="54.0" font-size="14" fill="#191919" text-anchor="middle" font-weight="600">Training data</text>
-<text x="313.0" y="72.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">986 million positions</text>
+<text x="313.0" y="72.0" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">1.4 billion positions</text>
 <path d="M407 58.0 L433 58.0" stroke="#666666" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
 <rect x="438" y="20" width="178" height="76" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
 <text x="527.0" y="54.0" font-size="14" fill="#191919" text-anchor="middle" font-weight="600">Training</text>

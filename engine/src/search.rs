@@ -1,12 +1,12 @@
 use crate::Host;
-use crate::continuation::Continuation;
 #[cfg(not(feature = "nnue"))]
 use crate::eval;
 use crate::history::History;
+use crate::learned::{Learned, nudge};
 #[cfg(feature = "nnue")]
 use crate::nnue::{self, Accumulator, NET, RefreshCache};
 use crate::params::*;
-use crate::picker::{MovePicker, QuietHistory, danger};
+use crate::picker::{MovePicker, danger};
 use crate::see::see_ge;
 use crate::tt::{EXACT, Entry, LOWER, Tt, UPPER};
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -121,6 +121,7 @@ pub struct Search<'a, 'b, H: Host> {
     host: &'a mut H,
     /// Hashes of earlier positions.
     history: &'a mut History,
+    learned: &'a mut Learned,
     start: u32,
     limits: Limits,
     nodes: u64,
@@ -129,18 +130,23 @@ pub struct Search<'a, 'b, H: Host> {
     one_depth_done: bool,
     tt: &'a Tt<'b>,
     killers: [[Move; 2]; MAX_PLY as usize],
-    his_heur: QuietHistory,
     /// Squares the opponent attacks, per ply.
     threats: [BitBoard; MAX_PLY as usize],
     node_limit: u64,
     /// Set by the main thread to end a helper's search.
     shared_stop: Option<&'a AtomicBool>,
     excluded: [Move; MAX_PLY as usize],
-    cont: Continuation,
     pondering: bool,
     ponder_limits: Limits,
     /// Plies where a beta cutoff is expected.
     cut: [bool; MAX_PLY as usize + 1],
+    /// Static eval per ply, -INF in check.
+    evals: [i32; MAX_PLY as usize],
+    /// Reduction of the move that led to each ply.
+    reductions: [i32; MAX_PLY as usize + 1],
+    root_depth: i32,
+    /// Nodes spent on the best root move.
+    best_nodes: u64,
     cache: RefreshCache,
 }
 
@@ -151,10 +157,17 @@ pub struct Limits {
 }
 
 impl<'a, 'b, H: Host> Search<'a, 'b, H> {
-    pub fn new(host: &'a mut H, history: &'a mut History, tt: &'a Tt<'b>, budget: Option<Limits>) -> Self {
+    pub fn new(
+        host: &'a mut H,
+        history: &'a mut History,
+        learned: &'a mut Learned,
+        tt: &'a Tt<'b>,
+        budget: Option<Limits>,
+    ) -> Self {
         Self {
             host,
             history,
+            learned,
             start: 0,
             limits: budget.unwrap_or(Limits { soft: u32::MAX, hard: u32::MAX }),
             nodes: 0,
@@ -163,15 +176,17 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             one_depth_done: false,
             tt,
             killers: [[0u16; 2]; MAX_PLY as usize],
-            his_heur: [[[[0i16; 64]; 6]; 2]; 4],
             threats: [0; MAX_PLY as usize],
             node_limit: u64::MAX,
             shared_stop: None,
             excluded: [0; MAX_PLY as usize],
-            cont: Continuation::new(),
             pondering: false,
             ponder_limits: Limits { soft: u32::MAX, hard: u32::MAX },
             cut: [false; MAX_PLY as usize + 1],
+            evals: [-INF; MAX_PLY as usize],
+            reductions: [0; MAX_PLY as usize + 1],
+            root_depth: 0,
+            best_nodes: 0,
             #[cfg(feature = "nnue")]
             cache: RefreshCache::new(&NET),
             #[cfg(not(feature = "nnue"))]
@@ -274,15 +289,14 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         for &q in tried {
             self.bump(pos, q, -history_bonus(depth), ply);
         }
-        self.cont.update(pos, ply, m, tried, depth);
+        self.learned.cont.update(pos, ply, m, tried, depth);
     }
 
-    /// Nudge a quiet move's history towards the bonus sign, saturating at the history limit.
+    /// Nudge a quiet move's history towards the bonus sign.
     fn bump(&mut self, pos: &Position, m: Move, bonus: i32, ply: usize) {
         let (from, to, _) = decode(m);
-        let h = &mut self.his_heur[danger(self.threats[ply], from, to)][pos.player as usize][pos.piece_on(from)][to];
-        let v = *h as i32;
-        *h = (v + bonus - v * bonus.abs() / HISTORY_MAX) as i16;
+        let quiet = &mut self.learned.quiet[danger(self.threats[ply], from, to)];
+        nudge(&mut quiet[pos.player as usize][pos.piece_on(from)][to], bonus);
     }
 
     /// Finds and remembers the squares the opponent attacks.
@@ -297,12 +311,20 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
     /// History score of a quiet move.
     fn hist(&self, pos: &Position, m: Move, ply: usize) -> i32 {
         let (from, to, _) = decode(m);
-        self.his_heur[danger(self.threats[ply], from, to)][pos.player as usize][pos.piece_on(from)][to] as i32
+        self.learned.quiet[danger(self.threats[ply], from, to)][pos.player as usize][pos.piece_on(from)][to] as i32
     }
 
-    /// Static eval for the side to move, smaller as the fifty-move rule gets closer.
+    /// Static eval for the side to move, smaller as the fifty-move rule gets closer and corrected by earlier searches.
     fn eval(&mut self, pos: &Position, accs: &Accs) -> i32 {
-        self.full_eval(pos, accs) * (FIFTY_SCALE - pos.halfmove as i32) / FIFTY_SCALE
+        let eval = self.full_eval(pos, accs) * (FIFTY_SCALE - pos.halfmove as i32) / FIFTY_SCALE;
+        eval + self.learned.correction.get(pos)
+    }
+
+    /// Remembers how far the eval was off, unless the score is a mate.
+    fn learn_correction(&mut self, pos: &Position, ply: usize, score: i32, depth: i32) {
+        if score.abs() < MATE - MAX_PLY {
+            self.learned.correction.update(pos, score - self.evals[ply], depth);
+        }
     }
 
     /// Network score of a position, from the hash table if it was stored before.
@@ -327,8 +349,9 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         } else if stand_pat > alpha {
             alpha = stand_pat;
         }
+        let mut best = stand_pat;
         let mut picker = MovePicker::captures();
-        while let Some(cap) = picker.next(pos, &self.his_heur, None) {
+        while let Some(cap) = picker.next(pos, &self.learned.quiet, [None; 2]) {
             let mut child = *pos;
             make_move_dyn(&mut child, cap);
             self.tt.prefetch(child.hash);
@@ -336,12 +359,12 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             let score = -self.quiesce(&child, &next, -beta, -alpha);
             if score >= beta {
                 return score;
-            } else if score > alpha {
-                alpha = score;
             }
+            best = best.max(score);
+            alpha = alpha.max(score);
         }
 
-        alpha
+        best
     }
 
     /// Stored move for this position, and the stored score if it settles the node.
@@ -370,17 +393,18 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         let mut child = *pos;
         make_null_move(&mut child);
         child.halfmove = 0;
-        self.cont.follow(ply as usize + 1, NONE, 0);
+        self.learned.cont.follow(ply as usize + 1, NONE, 0);
+        self.reductions[ply as usize + 1] = 0;
         self.cut[ply as usize + 1] = !self.cut[ply as usize];
         let depth = depth - 1 - null_reduction(depth, eval - beta);
         -self.negamax(&child, accs, depth, -beta, -beta + 1, ply + 1) >= beta
     }
 
-    /// Whether the TT move is the only good move, searching the others at reduced depth below its score.
-    fn singular(&mut self, pos: &Position, accs: &Accs, depth: i32, ply: i32, tt_move: Option<Move>) -> bool {
+    /// Extra depth for a TT move that is the only good move, searching the others at reduced depth below its score.
+    fn extension(&mut self, pos: &Position, accs: &Accs, depth: i32, ply: i32, tt_move: Option<Move>, pv: bool) -> i32 {
         let p = ply as usize;
         let (Some(m), Some(e)) = (tt_move, self.tt.probe(pos.hash)) else {
-            return false;
+            return 0;
         };
         let tt_score = from_tt(e.score as i32, ply);
         if depth < SINGULAR_MIN_DEPTH
@@ -390,13 +414,15 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             || e.bound == UPPER
             || tt_score.abs() >= MATE - MAX_PLY
         {
-            return false;
+            return 0;
         }
         let s_beta = tt_score - 2 * depth;
         self.excluded[p] = m;
         let score = self.negamax(pos, accs, (depth - 1) / 2, s_beta - 1, s_beta, ply);
         self.excluded[p] = 0;
-        score < s_beta
+        // Two extra depths when the other moves are far worse, but not forever.
+        let double = !pv && score < s_beta - DOUBLE_MARGIN && ply < 2 * self.root_depth;
+        if score < s_beta { 1 + double as i32 } else { 0 }
     }
 
     /// Late move reduction for a quiet move, smaller for killers and good history.
@@ -413,28 +439,55 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
 
     /// Whether a later quiet move is so unlikely to raise alpha that it is not searched.
     #[allow(clippy::too_many_arguments)]
-    fn skip_quiet(&self, pos: &Position, m: Move, i: usize, depth: i32, ply: usize, eval: i32, alpha: i32) -> bool {
+    fn skip_quiet(
+        &self,
+        pos: &Position,
+        m: Move,
+        i: usize,
+        depth: i32,
+        ply: usize,
+        eval: i32,
+        alpha: i32,
+        improving: bool,
+    ) -> bool {
         let (from, to, _) = decode(m);
-        let score = || self.hist(pos, m, ply) + self.cont.get(ply).map_or(0, |c| c[pos.piece_on(from)][to] as i32);
-        (depth <= LMP_MAX_DEPTH && i >= lmp_limit(depth))
+        let score = || {
+            let cont = self.learned.cont.get(ply).into_iter().flatten();
+            self.hist(pos, m, ply) + cont.map(|c| c[pos.piece_on(from)][to] as i32).sum::<i32>()
+        };
+        (depth <= LMP_MAX_DEPTH && i >= lmp_limit(depth, improving))
             || (depth <= FUTILITY_MAX_DEPTH && eval + futility_margin(depth) <= alpha)
             || (depth <= HISTORY_PRUNE_MAX_DEPTH && score() < history_prune_margin(depth))
             || (depth <= SEE_QUIET_MAX_DEPTH && !see_ge(pos, m, see_quiet_margin(depth)))
+    }
+
+    /// Whether a later capture is so unlikely to raise alpha that it is not searched.
+    fn skip_capture(&self, pos: &Position, m: Move, depth: i32, eval: i32, alpha: i32) -> bool {
+        let (_, to, flag) = decode(m);
+        let victim = if flag == EP_CAPTURE { PAWN } else { pos.piece_on(to) };
+        let hopeless = m & PROMOTION == 0 && eval + capture_margin(depth) + SEE_VALUE[victim] <= alpha;
+        (depth <= CAPTURE_MAX_DEPTH && hopeless)
+            || (depth <= SEE_PRUNE_MAX_DEPTH && !see_ge(pos, m, see_prune_margin(depth)))
     }
 
     /// Zero window search of a later move, re-searched at full depth and then full window if it beats alpha.
     #[allow(clippy::too_many_arguments)]
     fn pvs(&mut self, child: &Position, accs: &Accs, depth: i32, r: i32, alpha: i32, beta: i32, ply: i32) -> i32 {
         let p = ply as usize;
+        let mut depth = depth - 1;
         self.cut[p + 1] = r > 0 || !self.cut[p];
-        let mut score = -self.negamax(child, accs, depth - 1 - r, -alpha - 1, -alpha, ply + 1);
+        self.reductions[p + 1] = r;
+        let mut score = -self.negamax(child, accs, depth - r, -alpha - 1, -alpha, ply + 1);
+        self.reductions[p + 1] = 0;
         if r > 0 && score > alpha {
+            // One depth more for a move that did much better than expected.
+            depth += (r >= 2 && score > alpha + DEEPER_MARGIN) as i32;
             self.cut[p + 1] = !self.cut[p];
-            score = -self.negamax(child, accs, depth - 1, -alpha - 1, -alpha, ply + 1);
+            score = -self.negamax(child, accs, depth, -alpha - 1, -alpha, ply + 1);
         }
         if score > alpha && score < beta {
             self.cut[p + 1] = false;
-            score = -self.negamax(child, accs, depth - 1, -beta, -alpha, ply + 1);
+            score = -self.negamax(child, accs, depth, -beta, -alpha, ply + 1);
         }
         score
     }
@@ -471,16 +524,34 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
 
         // Without a stored move to try first, search one depth less.
         let reduce = tt_move.is_none() && depth >= IIR_MIN_DEPTH && excluded == 0 && !in_check;
-        let depth = depth - reduce as i32;
+        let mut depth = depth - reduce as i32;
+
+        // Whether the eval went up since our last move.
+        let p = ply as usize;
+        let eval = if in_check { -INF } else { self.eval(pos, accs) };
+        self.evals[p] = eval;
+        let before = if ply >= 2 { self.evals[p - 2] } else { -INF };
+        let improving = !in_check && before != -INF && eval > before;
+
+        // Correct the depth when the last move was reduced and the eval shows that was too much or too little.
+        if ply >= 2 && !in_check && excluded == 0 && self.evals[p - 1] != -INF {
+            let swing = eval + self.evals[p - 1];
+            match self.reductions[p] {
+                3.. if swing <= 0 => depth += 1,
+                2.. if swing > SWING_MARGIN && depth >= 2 => depth -= 1,
+                _ => {}
+            }
+        }
 
         // Reverse futility pruning. Only low depth, not in check, non-mate scores.
-        let eval = if in_check { -INF } else { self.eval(pos, accs) };
-        if depth <= RFP_MAX_DEPTH && !in_check && beta < MATE - MAX_PLY && eval - rfp_margin(depth) >= beta {
-            return beta;
+        let margin = rfp_margin(depth - improving as i32);
+        let prune = depth <= RFP_MAX_DEPTH && !in_check && !pv && excluded == 0 && beta < MATE - MAX_PLY;
+        if prune && eval - margin >= beta {
+            return (eval + beta) / 2;
         }
 
         // Razoring drops into quiescence when the eval is far below alpha.
-        if depth <= RAZOR_MAX_DEPTH && !in_check && eval + razor_margin(depth) < alpha {
+        if depth <= RAZOR_MAX_DEPTH && !in_check && !pv && eval + razor_margin(depth) < alpha {
             let score = self.quiesce(pos, accs, alpha, beta);
             if score <= alpha {
                 return score;
@@ -493,18 +564,17 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         }
 
         // Move loop.
-        let p = ply as usize;
         let tt_move = tt_move.filter(|&m| is_legal_dyn(pos, m));
-        let singular = self.singular(pos, accs, depth, ply, tt_move);
+        let extension = self.extension(pos, accs, depth, ply, tt_move, pv);
         let noisy_tt = tt_move.is_some_and(|m| m & CAPTURE != 0);
         let threats = self.find_threats(pos, p);
         let mut picker = MovePicker::new(tt_move, self.killers[p], threats);
-        let mut best = 0;
+        let (mut best, mut best_score) = (0, -INF);
         let mut quiets = [0u16; 64];
         let mut nq = 0;
 
         for i in 0usize.. {
-            let Some(m) = picker.next(pos, &self.his_heur, self.cont.get(p)) else {
+            let Some(m) = picker.next(pos, &self.learned.quiet, self.learned.cont.get(p)) else {
                 if i == 0 {
                     return if in_check { -MATE + ply } else { 0 };
                 }
@@ -514,20 +584,13 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                 continue;
             }
             // Singular extension of the TT move.
-            let depth_m = depth + (singular && Some(m) == tt_move) as i32;
-            // Pruning of unlikely quiet moves.
+            let depth_m = if Some(m) == tt_move { depth + extension } else { depth };
+            // Pruning of unlikely moves.
             let quiet = m & (CAPTURE | PROMOTION) == 0;
-            if quiet && !in_check && i > 0 && self.skip_quiet(pos, m, i, depth, p, eval, alpha) {
+            if quiet && !in_check && i > 0 && self.skip_quiet(pos, m, i, depth, p, eval, alpha, improving) {
                 continue;
             }
-
-            // SEE pruning of losing captures.
-            if depth <= SEE_PRUNE_MAX_DEPTH
-                && !in_check
-                && i > 0
-                && m & CAPTURE != 0
-                && !see_ge(pos, m, see_prune_margin(depth))
-            {
+            if m & CAPTURE != 0 && !in_check && i > 0 && self.skip_capture(pos, m, depth, eval, alpha) {
                 continue;
             }
 
@@ -536,11 +599,12 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             self.tt.prefetch(child.hash);
             let next = child_accs(pos, m, accs);
             let (_, to, _) = decode(m);
-            self.cont.follow(ply as usize + 1, child.piece_on(to), to);
+            self.learned.cont.follow(p + 1, child.piece_on(to), to);
             self.history.push(pos.hash);
             let score = if i == 0 {
                 best = m;
                 self.cut[p + 1] = !pv && !self.cut[p];
+                self.reductions[p + 1] = 0;
                 -self.negamax(&child, &next, depth_m - 1, -beta, -alpha, ply + 1)
             } else {
                 let reduce = i >= LMR_MIN_MOVE && depth >= LMR_MIN_DEPTH && quiet && !in_check;
@@ -561,12 +625,16 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             if score >= beta {
                 if excluded == 0 {
                     self.store(pos.hash, m, score, depth, LOWER, ply);
+                    if quiet && !in_check && score > self.evals[p] {
+                        self.learn_correction(pos, p, score, depth);
+                    }
                 }
                 if m & CAPTURE == 0 {
                     self.update_quiet(pos, m, depth, p, &quiets[..nq]);
                 }
                 return score;
             }
+            best_score = best_score.max(score);
             if score > alpha {
                 alpha = score;
                 best = m;
@@ -579,9 +647,14 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
 
         if excluded == 0 {
             let bound = if alpha > alpha_orig { EXACT } else { UPPER };
-            self.store(pos.hash, best, alpha, depth, bound, ply);
+            self.store(pos.hash, best, best_score, depth, bound, ply);
+            // Only when the score says something about the eval of a quiet position.
+            let quiet = best & (CAPTURE | PROMOTION) == 0;
+            if !in_check && if bound == EXACT { quiet } else { best_score < self.evals[p] } {
+                self.learn_correction(pos, p, best_score, depth);
+            }
         }
-        alpha
+        best_score
     }
 
     /// Search every root move in the window, returning the best move and score, or None if none beat alpha.
@@ -599,16 +672,18 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         let threats = self.find_threats(pos, 0);
         let mut picker = MovePicker::new(prev_best, [0; 2], threats);
         for i in 0usize.. {
-            let Some(m) = picker.next(pos, &self.his_heur, None) else { break };
+            let Some(m) = picker.next(pos, &self.learned.quiet, [None; 2]) else { break };
+            let before = self.nodes;
             let mut child = *pos;
             make_move_dyn(&mut child, m);
             self.tt.prefetch(child.hash);
             let next = child_accs(pos, m, accs);
             let (_, to, _) = decode(m);
-            self.cont.follow(1, child.piece_on(to), to);
+            self.learned.cont.follow(1, child.piece_on(to), to);
             self.history.push(pos.hash);
             let score = if i == 0 {
                 self.cut[1] = false;
+                self.reductions[1] = 0;
                 -self.negamax(&child, &next, depth - 1, -beta, -alpha, 1)
             } else {
                 let quiet = m & (CAPTURE | PROMOTION) == 0;
@@ -621,12 +696,13 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                 return None;
             }
 
-            if score >= beta {
-                return Some((m, score));
-            }
             if score > alpha {
                 alpha = score;
                 ret = Some((m, score));
+                self.best_nodes = self.nodes - before;
+            }
+            if score >= beta {
+                break;
             }
         }
         ret
@@ -677,7 +753,8 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
 
         let (mut best, mut stable): (Option<(Move, i32)>, u32) = (None, 0);
         for depth in 1..=(max_depth.unwrap_or(64).max(1) as i32) {
-            let prev_best = best.map(|(m, _)| m);
+            let (last, before) = (best, self.nodes);
+            self.root_depth = depth;
             let result = self.search_window(pos, &accs, depth, best);
             if self.stopped {
                 break;
@@ -685,14 +762,16 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             let Some((m, s)) = result else {
                 break;
             };
-            stable = if prev_best == Some(m) { stable + 1 } else { 0 };
+            stable = if last.is_some_and(|(l, _)| l == m) { stable + 1 } else { 0 };
             best = result;
             self.report(depth, m, s);
             self.one_depth_done = true;
             if self.nodes >= self.node_limit {
                 break;
             }
-            if self.elapsed() > scaled_soft(self.limits.soft, stable).min(self.limits.hard) {
+            let share = self.best_nodes * 100 / (self.nodes - before).max(1);
+            let drop = last.map_or(0, |(_, l)| l - s);
+            if self.elapsed() > scaled_soft(self.limits.soft, stable, share as u32, drop).min(self.limits.hard) {
                 break;
             }
         }

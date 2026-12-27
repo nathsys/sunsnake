@@ -366,7 +366,7 @@ fn budget_keeps_overhead_for_movetime() {
 
 #[test]
 fn budget_normal_clock() {
-    assert_eq!(time_budget(None, Some(60_000), 1000), Some(Limits { soft: 1500 + 750, hard: 3 * 2250 }));
+    assert_eq!(time_budget(None, Some(60_000), 1000), Some(Limits { soft: 2142 + 750, hard: 3 * 2892 }));
 }
 
 #[test]
@@ -401,4 +401,16 @@ fn info_has_time_and_nps() {
     let out = send(&["position startpos", "go depth 3"], &mut Game::default());
     let line = out.lines().find(|l| l.starts_with("info depth 3")).unwrap();
     assert!(line.contains(" time ") && line.contains(" nps "), "{line}");
+}
+
+#[test]
+fn move_history_lasts_until_a_new_game() {
+    let mut game = Game::default();
+    let learned = |game: &Game| game.learned.quiet.as_flattened().as_flattened().as_flattened().iter().any(|&h| h != 0);
+    send(&["position startpos", "go depth 5"], &mut game);
+    assert!(learned(&game));
+    send(&["position startpos moves e2e4"], &mut game);
+    assert!(learned(&game));
+    send(&["ucinewgame"], &mut game);
+    assert!(!learned(&game));
 }

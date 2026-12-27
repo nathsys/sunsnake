@@ -102,7 +102,7 @@ impl MovePicker {
     }
 
     /// Returns the next move, or None when every move has been handed out.
-    pub fn next(&mut self, pos: &Position, his: &QuietHistory, cont: Option<&ContHistory>) -> Option<Move> {
+    pub fn next(&mut self, pos: &Position, his: &QuietHistory, cont: [Option<&ContHistory>; 2]) -> Option<Move> {
         loop {
             match self.stage {
                 TT => {
@@ -143,7 +143,7 @@ impl MovePicker {
                     for i in self.next..self.len {
                         let (from, to, _) = decode(self.moves[i]);
                         let piece = pos.piece_on(from);
-                        let c = cont.map_or(0, |c| c[piece][to] as i32);
+                        let c: i32 = cont.iter().flatten().map(|c| c[piece][to] as i32).sum();
                         self.scores[i] = his[danger(self.threats, from, to)][pos.player as usize][piece][to] as i32 + c;
                     }
                     self.stage = QUIETS;

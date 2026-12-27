@@ -18,12 +18,16 @@ pub const LMR_MIN_DEPTH: i32 = 3;
 pub const LMR_MIN_MOVE: usize = 3;
 pub const LMR_HISTORY_DIV: i32 = 5801;
 pub const HISTORY_MAX: i32 = 16384;
-pub const LMP_MAX_DEPTH: i32 = 3;
-pub const FUTILITY_MAX_DEPTH: i32 = 3;
+pub const LMP_MAX_DEPTH: i32 = 7;
+pub const FUTILITY_MAX_DEPTH: i32 = 6;
 pub const RAZOR_MAX_DEPTH: i32 = 2;
 pub const SEE_PRUNE_MAX_DEPTH: i32 = 4;
 pub const HARD_NODE_FACTOR: u64 = 4;
 pub const SINGULAR_MIN_DEPTH: i32 = 8;
+pub const DOUBLE_MARGIN: i32 = 20;
+pub const DEEPER_MARGIN: i32 = 40;
+pub const CAPTURE_MAX_DEPTH: i32 = 6;
+pub const SWING_MARGIN: i32 = 100;
 pub const SEE_QUIET_MAX_DEPTH: i32 = 6;
 pub const HISTORY_PRUNE_MAX_DEPTH: i32 = 4;
 pub const IIR_MIN_DEPTH: i32 = 4;
@@ -39,6 +43,12 @@ pub const fn rfp_margin(depth: i32) -> i32 {
 #[inline(always)]
 pub const fn futility_margin(depth: i32) -> i32 {
     102 + 100 * depth
+}
+
+/// Futility margin for captures, on top of the captured piece.
+#[inline(always)]
+pub const fn capture_margin(depth: i32) -> i32 {
+    200 + 150 * depth
 }
 
 #[inline(always)]
@@ -62,8 +72,9 @@ pub const fn lmr_reduction(depth: i32, i: usize) -> i32 {
 }
 
 #[inline(always)]
-pub const fn lmp_limit(depth: i32) -> usize {
-    (5 + depth * depth) as usize
+pub const fn lmp_limit(depth: i32, improving: bool) -> usize {
+    let limit = (5 + depth * depth) as usize;
+    if improving { limit } else { limit / 2 + 1 }
 }
 
 #[inline(always)]
@@ -89,7 +100,7 @@ pub const fn history_bonus(depth: i32) -> i32 {
 
 #[inline(always)]
 pub const fn soft_limit(time: u32, inc: u32) -> u32 {
-    time / 40 + inc * 3 / 4
+    time / 28 + inc * 3 / 4
 }
 
 #[inline(always)]
@@ -99,11 +110,12 @@ pub const fn hard_limit(time: u32, soft: u32) -> u32 {
     if s < t { s } else { t }
 }
 
-/// Soft limit by how many depths in a row had the same best move.
+/// Soft limit by how many depths in a row had the same best move, its percentage of the nodes and the drop in score.
 #[inline(always)]
-pub fn scaled_soft(soft: u32, stable: u32) -> u32 {
+pub fn scaled_soft(soft: u32, stable: u32, share: u32, drop: i32) -> u32 {
     let percent = [250, 160, 120, 90, 70, 55][stable.min(5) as usize];
-    (soft as u64 * percent / 100).min(u32::MAX as u64) as u32
+    let scaled = soft as u64 * percent / 100 * (165 - share as u64) / 100;
+    (scaled * (100 + drop.clamp(-15, 50)) as u64 / 100).min(u32::MAX as u64) as u32
 }
 
 /// Natural logarithm of the index, times 1024.

@@ -6,6 +6,7 @@ use std::path::Path;
 use std::time::Instant;
 use sunsnake::Host;
 use sunsnake::history::History;
+use sunsnake::learned::Learned;
 use sunsnake::search::{MATE, Search};
 use sunsnake::tt::{Slot, Tt};
 use sunsnake_core::*;
@@ -96,6 +97,7 @@ fn play_game(rng: &mut Rng, tt_buf: &[Slot], out: &mut impl io::Write) -> io::Re
     let Some(mut pos) = random_opening(rng, &mut history) else { return Ok(()) };
     let tt = Tt::with_evals(tt_buf);
     tt.clear();
+    let mut learned = Learned::new();
     let mut host = Silent { start: Instant::now() };
     let mut samples: Vec<Sample> = Vec::new();
 
@@ -106,7 +108,8 @@ fn play_game(rng: &mut Rng, tt_buf: &[Slot], out: &mut impl io::Write) -> io::Re
                 break 'game 0.5;
             }
             tt.new_search();
-            let (best, _) = Search::new(&mut host, &mut history, &tt, None).with_node_limit(NODES).search(&pos, None);
+            let (best, _) =
+                Search::new(&mut host, &mut history, &mut learned, &tt, None).with_node_limit(NODES).search(&pos, None);
             let Some((m, score)) = best else {
                 if pos.in_check() {
                     break 'game if pos.player == Player::White { 0.0 } else { 1.0 };

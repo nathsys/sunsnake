@@ -44,8 +44,8 @@ The desktop and the microcontroller run almost the same search, with a different
 | Processor                                | Ryzen 9 7900X, one thread | Cortex-M4, 100 MHz |
 | Hash table                               | 256 MB                    | 16 KB              |
 | Network                                  | 3.1 MB                    | 386 KB             |
-| Positions per second                     | 2.9 million               | 12,000             |
-| Depth after 5 seconds, starting position | 19                        | 10                 |
+| Positions per second                     | 3.4 million               | 12,000             |
+| Depth after 5 seconds, starting position | 22                        | 10                 |
 
 ## On a microcontroller
 
@@ -134,7 +134,9 @@ The engine looks one move ahead, then two, then three, until its time runs out. 
 
 Most of the search code is there to avoid work. Moves that are unlikely to be good get a shallower search, and only get a full one if they turn out better than expected. Near the end of a line, quiet moves that are unlikely to change the result are skipped completely.
 
-How long it thinks depends on the position. If the best move keeps changing it takes more time, and if it stays the same it moves early.
+How long it thinks depends on the position. If the best move keeps changing or the score drops it takes more time, and if the choice is clear it moves early.
+
+The engine also remembers which moves worked well earlier in the game, so it doesn't have to find that out again on every move.
 
 ### Network
 
@@ -168,7 +170,7 @@ You can watch the small network at work in the [browser version](https://nathsys
 
 The engine plays against itself from random openings and saves the positions with its own score and the result of the game. The network learns to predict a mix of the two. A better network plays better games, and those are the training data for the next one.
 
-The current networks were trained on 986 million positions with [bullet](https://github.com/jw1912/bullet).
+The desktop network was trained on 1.4 billion positions and the one for microcontrollers on 986 million, with [bullet](https://github.com/jw1912/bullet).
 
 ## Results
 
@@ -234,9 +236,10 @@ Search:
 - Quiescence search
 - Transposition table with depth-preferred replacement, also used for static evals on the desktop
 - Null-move pruning, reverse futility pruning and razoring
-- Late move, futility, history and SEE pruning
+- Late move, futility, history and SEE pruning, stricter when the eval is not improving
 - Late move reductions, adjusted by history, checks and expected node type
-- Internal iterative reduction, check extension and singular extension
+- Internal iterative reduction, check extension and singular extension, up to two depths
+- Depth adjusted by how the eval changed after a reduced move, and by how far a move beat expectations
 - Lazy SMP with a lock-free hash table
 - Pondering
 
@@ -244,13 +247,15 @@ Move ordering:
 
 - Hash move, captures by MVV-LVA and SEE, killer moves, then quiet moves by history
 - History split by whether a move leaves or enters an attacked square
-- Continuation history on the desktop
+- Continuation history over the last two moves on the desktop
+- Histories are kept between the moves of a game
 - Moves are generated and scored in stages, only when they are needed
 
 Evaluation:
 
 - Desktop network: (768x4 -> 512)x2 -> (16 -> 32 -> 1)x8, with mirrored king buckets
 - Microcontroller network: (768 -> 256)x2 -> 1
+- Correction by the minor pieces on the board, learned during the game, on the desktop
 - Optional evaluation without a network: PeSTO piece-square tables with tuned terms for pawns, mobility, rooks and king safety
 
 </details>

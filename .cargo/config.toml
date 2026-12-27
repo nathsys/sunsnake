@@ -1,2 +1,6 @@
+# The search tables need more stack than a test thread gets by default.
+[env]
+RUST_MIN_STACK = "16777216"
+
 [target.'cfg(target_arch = "x86_64")']
 rustflags = ["-C", "target-cpu=native"]
