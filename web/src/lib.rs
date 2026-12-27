@@ -1,6 +1,7 @@
 #![no_std]
 use core::fmt::{self, Write};
 use core::sync::atomic::{AtomicU8, Ordering::Relaxed};
+use sunsnake::nnue::{self, Accumulator, HIDDEN, NET};
 use sunsnake::tt::{Slot, Tt};
 use sunsnake::uci::{self, Options};
 use sunsnake_core::*;
@@ -9,6 +10,8 @@ use sunsnake_core::*;
 static TABLE: [Slot; 1 << 21] = [const { Slot::new() }; 1 << 21];
 /// Most moves shown of the line the engine expects.
 const LINE_LENGTH: usize = 7;
+/// Value of a neuron that is fully active.
+const FULL: i16 = 255;
 /// Text from the page, one command per line.
 static INPUT: [AtomicU8; 8192] = [const { AtomicU8::new(0) }; 8192];
 
@@ -96,6 +99,47 @@ pub extern "C" fn line(len: usize) {
         make_move_dyn(&mut pos, m);
     }
     let _ = writeln!(web);
+}
+
+/// Prints how active every neuron is after the moves in the input, for White and then Black, and the score of the network.
+#[unsafe(no_mangle)]
+pub extern "C" fn neurons(len: usize) {
+    let mut web = Web { next: 0, end: len.min(INPUT.len()) };
+    let (pos, _) = replay(&mut web);
+    let accs = [0, 1].map(|p| Accumulator::refresh(&NET, &pos, p));
+    let me = pos.player as usize;
+    for v in accs.iter().flat_map(|a| a.vals) {
+        let _ = write!(web, "{} ", v.clamp(0, FULL));
+    }
+    let _ = write!(web, "{}", nnue::evaluate(&NET, &accs[me], &accs[me ^ 1], 0));
+}
+
+/// Prints the score in centipawns of every neuron at full activity, for the side to move and then the other side, and the score without neurons.
+#[unsafe(no_mangle)]
+pub extern "C" fn outputs() {
+    let mut web = Web { next: 0, end: 0 };
+    let off = Accumulator { vals: [0; HIDDEN] };
+    let none = nnue::evaluate(&NET, &off, &off, 0);
+    for i in 0..2 * HIDDEN {
+        let mut accs = [off; 2];
+        accs[i / HIDDEN].vals[i % HIDDEN] = FULL;
+        let _ = write!(web, "{} ", nnue::evaluate(&NET, &accs[0], &accs[1], 0) - none);
+    }
+    let _ = write!(web, "{none}");
+}
+
+/// Prints what every piece on every square adds to a neuron and where it starts, where the neurons of Black come after those of White.
+#[unsafe(no_mangle)]
+pub extern "C" fn inputs(neuron: usize) {
+    let mut web = Web { next: 0, end: 0 };
+    let (side, i) = (neuron / HIDDEN % 2, neuron % HIDDEN);
+    let bias = Accumulator::new(&NET);
+    for input in 0..768 {
+        let mut acc = bias;
+        acc.add(&NET, nnue::feature(side, input / 384, input / 64 % 6, 63 - input % 64));
+        let _ = write!(web, "{} ", acc.vals[i] - bias.vals[i]);
+    }
+    let _ = write!(web, "{}", bias.vals[i]);
 }
 
 /// Position after the moves in the input, with the hashes of the last positions.

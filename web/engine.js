@@ -7,12 +7,12 @@ export async function load(print) {
     print: (at, length) => print(decoder.decode(new Uint8Array(memory.buffer, at, length))),
   };
   const { instance } = await WebAssembly.instantiateStreaming(fetch('sunsnake.wasm'), { page });
-  const { input, run, position, line } = instance.exports;
+  const { input, run, position, line, neurons, outputs, inputs } = instance.exports;
   memory = instance.exports.memory;
   const call = (f) => (text) => {
     const bytes = new TextEncoder().encode(text);
     new Uint8Array(memory.buffer, input(), bytes.length).set(bytes);
     f(bytes.length);
   };
-  return { run: call(run), position: call(position), line: call(line) };
+  return { run: call(run), position: call(position), line: call(line), neurons: call(neurons), outputs, inputs };
 }

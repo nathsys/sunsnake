@@ -1,4 +1,5 @@
 import { load } from './engine.js';
+import { create } from './network.js';
 
 const $ = (id) => document.getElementById(id);
 const results = {
@@ -18,6 +19,7 @@ let chosen = null;
 let thinking = false;
 let best = null;
 let coach = null;
+let network = null;
 let hint = null;
 let state;
 
@@ -48,6 +50,18 @@ function name(before, move, after) {
 function drawPiece(piece) {
   const color = piece === piece.toUpperCase() ? 'w' : 'b';
   return `<img src="pieces/${color}${piece.toUpperCase()}.svg" alt="" draggable="false">`;
+}
+
+/** Shows the network for this position, or for the end of a line the engine looks at. */
+function look(line = [], title = 'The position on the board') {
+  if (!$('network-on').checked) return;
+  network ??= create((what, input) => {
+    text = '';
+    rules[what](input);
+    return text.trim().split(' ').map(Number);
+  });
+  const list = [...moves, ...line];
+  network(list, read(list).board, read(list.slice(0, -1)).board, title);
 }
 
 function draw() {
@@ -117,6 +131,7 @@ function next() {
   thinking = state.result === 'none' && state.turn !== human;
   if (thinking) worker.postMessage({ moves, go: $('time').value });
   advise();
+  look();
   history.replaceState(null, '', '#' + (human === 'b' ? 'black,' : '') + moves.join(','));
   draw();
 }
@@ -146,6 +161,7 @@ function showLine(line) {
     return word;
   });
   $('line').textContent = words.join(' ');
+  look(line, `Where the engine thinks this is going: ${words.join(' ')}`);
 }
 
 /** Shows a line of the search. */
@@ -218,6 +234,11 @@ $('board').onpointerup = (event) => {
   if (chosen && square && square !== chosen) tryMove(chosen, square);
 };
 $('thoughts').onchange = () => document.body.classList.toggle('quiet', !$('thoughts').checked);
+$('network-on').onchange = () => {
+  $('network').hidden = !$('network-on').checked;
+  document.body.classList.toggle('inside', $('network-on').checked);
+  look();
+};
 $('advice').onchange = () => {
   advise();
   draw();

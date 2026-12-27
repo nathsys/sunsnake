@@ -19,6 +19,7 @@
 </head>
 <body>
 <main>
+<div id="play">
   <div id="game">
     <div id="score" title="Who is better, according to Sunsnake"><div></div></div>
     <div id="board"></div>
@@ -41,6 +42,7 @@
     </label>
     <label>Show what it thinks <input type="checkbox" id="thoughts" autocomplete="off" checked></label>
     <label>Show my best move <input type="checkbox" id="advice" autocomplete="off"></label>
+    <label>Show the network <input type="checkbox" id="network-on" autocomplete="off"></label>
     <div id="colors"><span>White</span><span>Black</span></div>
     <ol id="moves"></ol>
     <dl id="info">
@@ -52,6 +54,49 @@
     <p id="expected">Expects <span id="line"></span></p>
     <p class="note">The engine runs in your browser, with the same small network as on a <a href="https://github.com/nathsys/sunsnake">microcontroller</a>.</p>
   </aside>
+</div>
+<section id="network" hidden>
+  <h2>Inside the network</h2>
+  <p>Sunsnake judges a position with a small neural network. It takes in the pieces and gives back a score, without looking any moves ahead. It learned this from 986 million positions out of its own games. Nobody told it what a rook is worth.</p>
+  <p id="variant"><b>This is the simple network that runs on microcontrollers.</b> It has one layer of neurons and takes up 386 KB. The desktop version of Sunsnake has a bigger one, with twice as many neurons and two more layers.</p>
+  <p id="seen"></p>
+  <div id="layers">
+    <div>
+      <h3>1. The pieces go in</h3>
+      <div id="looks"></div>
+      <p>There is an input for every kind of piece on every square, so 12 x 64 = 768. An input is on if that piece is there. Now <b id="inputs-on"></b> are on, the outlined ones. The last move changed only <b id="inputs-changed"></b>.</p>
+    </div>
+    <div id="neurons">
+      <h3>2. The neurons react</h3>
+      <div id="views">
+        <figure><svg id="white-view" viewBox="0 0 16 16"></svg><figcaption>256 neurons, seen from White</figcaption></figure>
+        <figure><svg id="black-view" viewBox="0 0 16 16"></svg><figcaption>256 neurons, seen from Black</figcaption></figure>
+      </div>
+      <p>Every dot is a neuron. It has its own weight for each of the 768 inputs, and adds up the weights of the ones that are on. The higher the total, the bigger the dot. <b>Point at a dot</b> to color the inputs on the left with its weights.</p>
+    </div>
+    <div>
+      <h3>3. They vote</h3>
+      <dl id="votes">
+        <dt><span class="blue">Blue</span>, for White</dt><dd id="blue"></dd>
+        <dt><span class="red">Red</span>, for Black</dt><dd id="red"></dd>
+        <dt>Whose turn it is</dt><dd id="on-move"></dd>
+        <dt>Score in pawns</dt><dd id="impression"></dd>
+      </dl>
+      <p>A strong color is a big vote. The two sides usually almost cancel out, and what is left is the score. This is only a first impression. To choose a move, the engine does this for millions of positions.</p>
+    </div>
+  </div>
+  <h3 id="neuron"></h3>
+  <div id="sums">
+    <div id="terms"></div>
+    <ol>
+      <li>It starts at <b id="start"></b>.</li>
+      <li>Every piece on the board adds its weight, which makes <b id="total"></b>. The six biggest are shown here.</li>
+      <li>Less than 0 counts as off and more than 255 as fully on, so it is <b id="active"></b> active.</li>
+      <li>Its vote is that number squared, times <b id="weight"></b> pawns: <b id="vote"></b>.</li>
+    </ol>
+  </div>
+  <p class="note">Blue and red mean the same everywhere: a piece on a blue input makes this neuron better for White, and one on a red input makes it better for Black.</p>
+</section>
 </main>
 </body>
 </html>
