@@ -55,9 +55,24 @@ The example board is the NUCLEO-F411RE from ST. It has 512 KB of flash, and the 
 
 It speaks UCI over the USB cable, so a chess program on the PC can use the board like any other engine.
 
-Two things were needed to make this work well. The loops that update the network are written in assembly, because the Cortex-M4 can add two 16-bit numbers in one instruction and the compiler doesn't use that by itself. That made the engine 1.9 times faster. The search also keeps an eye on the stack and stops going deeper when it is almost full.
+The search keeps an eye on the stack and stops going deeper when it is almost full.
 
 The board also played 20 games at 3+2 against Stockfish limited to 2600 Elo. It won 17, drew 2 and lost 1.
+
+### Assembly
+
+After every move, the engine adds one row of 256 weights to its values and subtracts one or two others. The Cortex-M4 can add two 16-bit numbers in one instruction, but the compiler doesn't use that by itself. So these loops are written in assembly. This is the part that adds eight weights:
+
+```asm
+ldmia  r1!, {r4-r7}    @ load eight values
+ldmia  r2!, {r8-r11}   @ load eight weights
+sadd16 r4, r4, r8      @ two additions at once
+sadd16 r5, r5, r9
+sadd16 r6, r6, r10
+sadd16 r7, r7, r11
+```
+
+This made the engine 1.9 times faster. The code is in [`engine/src/dsp.rs`](engine/src/dsp.rs) and depends only on the type of processor, not on the chip. Any board with a Cortex-M4 or M7 can turn it on with the `dsp` feature, and other boards use the same loops in Rust.
 
 ## Using another microcontroller
 
