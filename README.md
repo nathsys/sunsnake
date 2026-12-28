@@ -38,7 +38,9 @@ Ratings of the Lichess bot on 28 December 2026. It runs on two cores of an Intel
 
 </div>
 
-One of its best wins so far is [this game](https://lichess.org/1ty2dJFv) against a bot rated 2738. Sunsnake, with the white pieces, gives up so much that it is more than a rook behind by move 24. But the black king never gets to safety, and on move 48 it is checkmate.
+The highest rated bot it has beaten is [Disrespect_Fish](https://lichess.org/9z5zcBLM), rated 3026 in bullet, which had lost only 13 of its 5,438 games. It made one mistake on move 17, and Sunsnake turned that into checkmate on move 54.
+
+The nicest win so far is [this game](https://lichess.org/1ty2dJFv) against a bot rated 2738. Sunsnake, with the white pieces, gives up so much that it is more than a rook behind by move 24. But the black king never gets to safety, and on move 48 it is checkmate.
 
 <p align="center">
   <img alt="Replay of the game, which ends in checkmate" src="docs/replay.gif" width="360"><br>
