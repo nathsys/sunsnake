@@ -6,13 +6,13 @@ use crate::see::see_ge;
 /// Quiet move scores by danger, side, piece and target square.
 pub type QuietHistory = [[[[i16; 64]; 6]; 2]; 4];
 pub type ContHistory = [[i16; 64]; 6];
-/// Up to four more tables that score the quiet moves of a position.
-pub type ContTables<'a> = [Option<&'a ContHistory>; 4];
+/// Up to two more tables that score the quiet moves of a position.
+pub type ContTables<'a> = [Option<&'a ContHistory>; 2];
 
 const TT: u8 = 0;
 const GENERATE: u8 = 1;
 const GOOD_NOISY: u8 = 2;
-const KILLERS: u8 = 3;
+const SCORE_QUIETS: u8 = 3;
 const QUIETS: u8 = 4;
 const BAD_NOISY: u8 = 5;
 const DONE: u8 = 6;
@@ -29,7 +29,6 @@ pub struct MovePicker {
     scores: [MaybeUninit<i32>; MAX_MOVES],
     stage: u8,
     tt_move: Move,
-    killers: [Move; 2],
     threats: BitBoard,
     captures_only: bool,
     next: usize,
@@ -41,14 +40,13 @@ pub struct MovePicker {
 impl MovePicker {
     /// Picker for all moves, with a TT move that must already be legal and the squares the opponent attacks.
     #[inline(always)]
-    pub fn new(tt_move: Option<Move>, killers: [Move; 2], threats: BitBoard) -> Self {
+    pub fn new(tt_move: Option<Move>, threats: BitBoard) -> Self {
         let tt_move = tt_move.unwrap_or(0);
         Self {
             moves: MoveList::default(),
             scores: [const { MaybeUninit::uninit() }; MAX_MOVES],
             stage: if tt_move != 0 { TT } else { GENERATE },
             tt_move,
-            killers,
             threats,
             captures_only: false,
             next: 0,
@@ -61,7 +59,7 @@ impl MovePicker {
     /// Picker for good captures and promotions only.
     #[inline(always)]
     pub fn captures() -> Self {
-        let mut picker = Self::new(None, [0; 2], 0);
+        let mut picker = Self::new(None, 0);
         picker.captures_only = true;
         picker
     }
@@ -133,7 +131,7 @@ impl MovePicker {
                 }
                 GOOD_NOISY => {
                     if self.next == self.good_end {
-                        self.stage = if self.captures_only { DONE } else { KILLERS };
+                        self.stage = if self.captures_only { DONE } else { SCORE_QUIETS };
                         self.next = self.noisy_end;
                         continue;
                     }
@@ -147,17 +145,7 @@ impl MovePicker {
                     }
                     return Some(self.take(i));
                 }
-                KILLERS => {
-                    for k in 0..2 {
-                        let killer = self.killers[k];
-                        self.killers[k] = 0;
-                        if killer == 0 || killer == self.tt_move {
-                            continue;
-                        }
-                        if let Some(i) = (self.next..self.len).find(|&i| self.moves[i] == killer) {
-                            return Some(self.take(i));
-                        }
-                    }
+                SCORE_QUIETS => {
                     for i in self.next..self.len {
                         let (from, to, _) = decode(self.moves[i]);
                         let piece = pos.piece_on(from);

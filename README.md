@@ -265,9 +265,9 @@ Search:
 - Quiescence search over the best three captures
 - Transposition table with depth-preferred replacement, also used for static evals on the desktop
 - Null-move pruning, reverse futility pruning and razoring
-- Late move, futility, history and SEE pruning, stricter when the eval is not improving
+- Late move, futility and SEE pruning, stricter when the eval is not improving
 - Late move reductions, adjusted by history, checks and expected node type
-- Internal iterative reduction, check extension and singular extension, up to three depths
+- Internal iterative reduction and singular extension, up to three depths
 - Depth adjusted by how the eval changed after a reduced move, and by how far a move beat expectations
 - Repetitions seen one move early on the desktop
 - Lazy SMP with a lock-free hash table
@@ -275,9 +275,9 @@ Search:
 
 Move ordering:
 
-- Hash move, captures by MVV-LVA and SEE, killer moves, then quiet moves by history
+- Hash move, captures by MVV-LVA and SEE, then quiet moves by history
 - History split by whether a move leaves or enters an attacked square
-- Continuation history over the last three moves and history by pawn structure on the desktop
+- Continuation history over the last two moves on the desktop
 - Histories are kept between the moves of a game
 - Moves are generated and scored in stages, only when they are needed
 

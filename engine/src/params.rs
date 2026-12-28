@@ -32,7 +32,6 @@ pub const DEEPER_MARGIN: i32 = 42;
 pub const CAPTURE_MAX_DEPTH: i32 = 6;
 pub const SWING_MARGIN: i32 = 108;
 pub const SEE_QUIET_MAX_DEPTH: i32 = 6;
-pub const HISTORY_PRUNE_MAX_DEPTH: i32 = 4;
 pub const IIR_MIN_DEPTH: i32 = 4;
 pub const ASPIRATION_MIN_DEPTH: i32 = 5;
 pub const ASPIRATION_DELTA: i32 = 21;
@@ -89,11 +88,6 @@ pub const fn see_prune_margin(depth: i32) -> i32 {
 #[inline(always)]
 pub const fn see_quiet_margin(depth: i32) -> i32 {
     -49 * depth
-}
-
-#[inline(always)]
-pub const fn history_prune_margin(depth: i32) -> i32 {
-    -1543 * depth
 }
 
 #[inline(always)]

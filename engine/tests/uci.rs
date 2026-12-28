@@ -258,11 +258,11 @@ fn mate_distance_survives_table_reuse() {
     let mut game = Game { tt: Tt::new(&buf), ..Default::default() };
     let start = "position fen 2r4k/6pp/8/3Q4/8/8/8/3R2K1 w - - 0 1";
 
-    let out = send(&[start, "go depth 6"], &mut game);
+    let out = send(&[start, "go depth 8"], &mut game);
     assert_eq!(last_score(&out), MATE - 3);
     assert!(out.contains("bestmove d5d8"));
 
-    let out = send(&[&format!("{start} moves d5d8 c8d8"), "go depth 6"], &mut game);
+    let out = send(&[&format!("{start} moves d5d8 c8d8"), "go depth 8"], &mut game);
     assert_eq!(last_score(&out), MATE - 1);
     assert!(out.contains("bestmove d1d8"));
 }
