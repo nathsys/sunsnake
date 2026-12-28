@@ -1,49 +1,70 @@
+<div align="center">
+
 # Sunsnake
+
+**A chess engine in Rust for desktops and microcontrollers**
 
 [![Play in your browser](https://img.shields.io/badge/Play_in-your_browser-257de0?style=for-the-badge)](https://nathsys.dev/sunsnake/)
 [![Play on lichess](https://img.shields.io/badge/Play_on-lichess-000000?style=for-the-badge&logo=lichess&logoColor=white)](https://lichess.org/@/sunsnake-engine)
 [![Blitz rating](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Flichess.org%2Fapi%2Fuser%2Fsunsnake-engine&query=%24.perfs.blitz.rating&style=for-the-badge&label=blitz%20rating&color=257de0)](https://lichess.org/@/sunsnake-engine/perf/blitz)
 [![Checks](https://img.shields.io/github/actions/workflow/status/nathsys/sunsnake/ci.yml?branch=main&style=for-the-badge&label=checks)](https://github.com/nathsys/sunsnake/actions)
 
-Sunsnake is a chess engine in Rust for desktops and microcontrollers.
+[Strength](#how-strong-is-it) | [On a microcontroller](#on-a-microcontroller) | [Add your own board](#using-another-microcontroller) | [How it works](#how-it-works) | [Results](#results) | [Building](#building) | [Features](#features)
 
-On a PC it works in any chess program that supports UCI. You can also [play against it in your browser](https://nathsys.dev/sunsnake/) or challenge it on Lichess, with the buttons above.
+</div>
+
+<p align="center">
+  <img alt="A NUCLEO-F411RE in front of a screen where the output of its search scrolls by" src="docs/nucleo.webp" width="380"><br>
+  <em>The example board thinking during a game against Stockfish</em>
+</p>
+
+On a PC Sunsnake works in any chess program that supports UCI. You can also [play against it in your browser](https://nathsys.dev/sunsnake/) or challenge it on Lichess, with the buttons at the top.
 
 For embedded devices it is a framework that you can build your own chess computer on. The search, the network, the UCI commands and the time control are all there and don't depend on a chip. You only write the code for the clock, the serial port and a timer. There is a [complete example](boards/nucleo-f411re) for a board with 128 KB of RAM, and [a guide](#using-another-microcontroller) for adding your own.
 
 Positions are judged by a neural network that was trained only on games the engine played against itself. The engine doesn't use the standard library, never allocates memory and has no dependencies.
 
-<img alt="A NUCLEO-F411RE in front of a screen where the output of its search scrolls by" src="docs/nucleo.webp" width="420">
-
-The example board thinking during a game against Stockfish.
-
 ## How strong is it?
 
-Ratings of the Lichess bot on 26 December 2026. It runs on two cores of an Intel i5-6500T.
+Ratings of the Lichess bot on 28 December 2026. It runs on two cores of an Intel i5-6500T.
+
+<div align="center">
 
 |        | Rating | Games |
 | ------ | ------ | ----- |
-| Blitz  | 2665   | 818   |
-| Rapid  | 2627   | 62    |
-| Bullet | 2409   | 201   |
+| Blitz  | 2771   | 937   |
+| Rapid  | 2676   | 78    |
+| Bullet | 2478   | 214   |
+
+</div>
 
 One of its best wins so far is [this game](https://lichess.org/1ty2dJFv) against a bot rated 2738. Sunsnake, with the white pieces, gives up so much that it is more than a rook behind by move 24. But the black king never gets to safety, and on move 48 it is checkmate.
 
-<img alt="Replay of the game, which ends in checkmate" src="docs/replay.gif" width="360">
+<p align="center">
+  <img alt="Replay of the game, which ends in checkmate" src="docs/replay.gif" width="360"><br>
+  <em>Sunsnake plays white and wins on move 48</em>
+</p>
 
 The desktop and the microcontroller run almost the same search, with a different network:
+
+<div align="center">
 
 |                                          | Desktop                   | NUCLEO-F411RE      |
 | ---------------------------------------- | ------------------------- | ------------------ |
 | Processor                                | Ryzen 9 7900X, one thread | Cortex-M4, 100 MHz |
 | Hash table                               | 256 MB                    | 16 KB              |
 | Network                                  | 3.1 MB                    | 386 KB             |
-| Positions per second                     | 3.4 million               | 12,000             |
+| Positions per second                     | 3.7 million               | 12,000             |
 | Depth after 5 seconds, starting position | 22                        | 10                 |
+
+</div>
 
 ## On a microcontroller
 
-<img alt="The Nucleo on a wooden chess board" src="docs/nucleo.jpg" width="480">
+<p align="center">
+  <img alt="The Nucleo on a wooden chess board" src="docs/nucleo.jpg" width="380"><br>
+  <em>The NUCLEO-F411RE, with an engine that fills almost all of its flash</em>
+</p>
 
 The example board is the NUCLEO-F411RE from ST. It has 512 KB of flash, and the engine fills 479 KB of it. Most of that is the network. The hash table gets 16 KB of RAM, and most of the rest is stack for the search.
 
@@ -74,10 +95,14 @@ The [embedded](embedded) crate has everything that is the same on every chip. Th
 
 This is roughly what a chip needs:
 
+<div align="center">
+
 |                                 | With the network | Without it |
 | ------------------------------- | ---------------- | ---------- |
 | Flash                           | 476 KB           | 97 KB      |
 | RAM, with a hash table of 16 KB | 96 KB            | 64 KB      |
+
+</div>
 
 The flash sizes are from the Nucleo, and the RAM was tested in an emulator. With less RAM the engine still runs, but it has to stop most lines early. Leaving out the network makes it a lot weaker. To do that, put `default-features = false` in the place of the `dsp` feature in `Cargo.toml`.
 
@@ -134,10 +159,12 @@ The engine also remembers which moves worked well earlier in the game, so it doe
 
 ### Network
 
+<p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/network-dark.svg">
   <img alt="The desktop network, from position to score" src="docs/network-light.svg">
 </picture>
+</p>
 
 The picture shows the desktop network after 1. e4 e5 2. Nf3 Nc6, from left to right:
 
@@ -157,10 +184,12 @@ You can watch the small network at work in the [browser version](https://nathsys
 
 ### Training
 
+<p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/training-dark.svg">
   <img alt="The training loop" src="docs/training-light.svg">
 </picture>
+</p>
 
 The engine plays against itself from random openings and saves the positions with its own score and the result of the game. The network learns to predict a mix of the two. A better network plays better games, and those are the training data for the next one.
 
@@ -170,16 +199,18 @@ Both networks were trained on 1.4 billion positions, with [bullet](https://githu
 
 Changes that affect how it plays only go in after winning a match against the current version. The matches are sequential tests (SPRT), which stop as soon as the result is clear. That took between 166 and 6,048 games for the changes below.
 
+<p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/gains-dark.svg">
   <img alt="Elo gained by each change against the version before it" src="docs/gains-light.svg">
 </picture>
+</p>
 
 Each bar is the gain over the version before it, in order, with the 95% error. These are games against itself, which exaggerate differences, so the numbers don't add up to a rating.
 
 Plenty of ideas didn't make it:
 
-| Idea                                          | Elo                  | What happened                                                                                         |
+| Idea                                          | Elo&nbsp;gained      | What happened                                                                                         |
 | --------------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------- |
 | 1024 neurons instead of 512                   | -38&nbsp;+/-&nbsp;30 | Judges positions better, but is a quarter slower                                                      |
 | A second network that orders the moves        | -38&nbsp;+/-&nbsp;27 | Gained 29 when both sides searched the same number of positions, but lost with a clock                |
@@ -210,6 +241,8 @@ python3 -m http.server
 
 `sunsnake datagen <threads> <games per thread> <output dir>` generates training data.
 
+<div align="center">
+
 | Folder     | Contents                                                |
 | ---------- | ------------------------------------------------------- |
 | `core`     | Board, move generation and hashing                      |
@@ -218,6 +251,8 @@ python3 -m http.server
 | `embedded` | Everything a microcontroller needs, except the hardware |
 | `boards`   | One small project per board                             |
 | `web`      | The page to play against it in the browser              |
+
+</div>
 
 ## Features
 
