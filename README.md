@@ -17,12 +17,6 @@ Positions are judged by a neural network that was trained only on games the engi
 
 The example board thinking during a game against Stockfish.
 
-## Why I made it
-
-I started writing Sunsnake because I wanted to find out how chess engines "think" and what makes them so strong. It turns out that a lot of it is knowing which moves not to look at, and having a good sense of who is winning.
-
-I recently got into embedded systems, so I wanted to see if Sunsnake could also run on a microcontroller. It does, and it plays better than I expected.
-
 ## How strong is it?
 
 Ratings of the Lichess bot on 26 December 2026. It runs on two cores of an Intel i5-6500T.
