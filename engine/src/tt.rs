@@ -83,7 +83,7 @@ fn unpack(v: u64) -> (Entry, u16, u8) {
 }
 
 fn key(hash: Hash) -> u16 {
-    (hash >> 48) as u16
+    hash as u16
 }
 
 /// Most slots used for static evals, 2 MB that still mostly fits in the CPU cache.
@@ -109,7 +109,8 @@ impl<'a> Tt<'a> {
     }
 
     fn slot(&self, hash: Hash) -> Option<&Slot> {
-        if self.slots.is_empty() { None } else { Some(&self.slots[hash as usize % self.slots.len()]) }
+        // The upper half of the hash picks the slot, because a division is slow.
+        self.slots.get((((hash >> 32) * self.slots.len() as u64) >> 32) as usize)
     }
 
     /// Starts loading the slots of a position, so they are in the cache when it is searched.

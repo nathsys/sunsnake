@@ -90,25 +90,22 @@ impl Accumulator {
         }
     }
 
-    /// Returns this accumulator with one feature added and one subtracted.
+    /// Writes this accumulator with some features added and others subtracted straight into out.
     #[inline(always)]
-    fn add_sub(&self, net: &Network, add: usize, sub: usize) -> Self {
-        let (a, s) = (&net.feature_weights[add].vals, &net.feature_weights[sub].vals);
-        Self { vals: core::array::from_fn(|i| self.vals[i] + a[i] - s[i]) }
-    }
-
-    /// Returns this accumulator with one feature added and two subtracted.
-    #[inline(always)]
-    fn add_sub_sub(&self, net: &Network, add: usize, sub1: usize, sub2: usize) -> Self {
-        let (a, s1, s2) =
-            (&net.feature_weights[add].vals, &net.feature_weights[sub1].vals, &net.feature_weights[sub2].vals);
-        Self { vals: core::array::from_fn(|i| self.vals[i] + a[i] - s1[i] - s2[i]) }
-    }
-
-    /// Returns this accumulator with two features added and two subtracted.
-    #[inline(always)]
-    fn add2_sub2(&self, net: &Network, add: [usize; 2], sub: [usize; 2]) -> Self {
-        self.add_sub(net, add[0], sub[0]).add_sub(net, add[1], sub[1])
+    fn update<const A: usize, const S: usize>(
+        &self,
+        net: &Network,
+        add: [usize; A],
+        sub: [usize; S],
+        out: &mut MaybeUninit<Accumulator>,
+    ) {
+        let (add, sub) = (add.map(|f| &net.feature_weights[f].vals), sub.map(|f| &net.feature_weights[f].vals));
+        let out = out.as_mut_ptr().cast::<i16>();
+        for i in 0..HIDDEN {
+            let v = add.iter().fold(self.vals[i], |v, w| v + w[i]);
+            // SAFETY: an accumulator is HIDDEN values of 16 bits.
+            unsafe { out.add(i).write(sub.iter().fold(v, |v, w| v - w[i])) };
+        }
     }
 }
 
@@ -161,11 +158,12 @@ pub fn after_move(
             }
             continue;
         }
-        out[p].write(match (captured, rook) {
-            (Some((piece, s)), _) => accs[p].add_sub_sub(net, add, sub, input(us ^ 1, piece, s)),
-            (_, Some((rf, rt))) => accs[p].add2_sub2(net, [add, input(us, ROOK, rt)], [sub, input(us, ROOK, rf)]),
-            _ => accs[p].add_sub(net, add, sub),
-        });
+        let (acc, out) = (&accs[p], &mut out[p]);
+        match (captured, rook) {
+            (Some((piece, s)), _) => acc.update(net, [add], [sub, input(us ^ 1, piece, s)], out),
+            (_, Some((rf, rt))) => acc.update(net, [add, input(us, ROOK, rt)], [sub, input(us, ROOK, rf)], out),
+            _ => acc.update(net, [add], [sub], out),
+        }
     }
 }
 

@@ -33,14 +33,14 @@ fn probe_misses_unknown_hash() {
     let tt = Tt::new(&buf);
     assert!(tt.probe(H1).is_none());
     tt.store(H1, entry(123));
-    assert!(tt.probe(H1 ^ (1 << 56)).is_none());
+    assert!(tt.probe(H1 ^ 1).is_none());
 }
 
 #[test]
 fn same_slot_different_key_replaces() {
     let buf = table(13);
     let tt = Tt::new(&buf);
-    let h2 = H1 + ((buf.len() as u64) << 48);
+    let h2 = H1 + 1;
     tt.store(H1, entry(1));
     tt.store(h2, entry(2));
     assert!(tt.probe(H1).is_none());
@@ -51,7 +51,7 @@ fn same_slot_different_key_replaces() {
 fn deeper_entry_of_this_search_is_kept() {
     let buf = table(13);
     let tt = Tt::new(&buf);
-    let h2 = H1 + ((buf.len() as u64) << 48);
+    let h2 = H1 + 1;
     tt.store(H1, Entry::new(1, 0, 9, EXACT));
     tt.store(h2, Entry::new(2, 0, 3, EXACT));
     assert_eq!(tt.probe(H1).map(|e| e.mv), Some(1));
@@ -65,9 +65,9 @@ fn different_slots_do_not_interfere() {
     let buf = table(16);
     let tt = Tt::new(&buf);
     tt.store(H1, entry(1));
-    tt.store(H1 + 1, entry(2));
+    tt.store(H1 + (1 << 60), entry(2));
     assert_eq!(tt.probe(H1).map(|e| e.mv), Some(1));
-    assert_eq!(tt.probe(H1 + 1).map(|e| e.mv), Some(2));
+    assert_eq!(tt.probe(H1 + (1 << 60)).map(|e| e.mv), Some(2));
 }
 
 #[test]
@@ -109,7 +109,7 @@ fn shared_entries_are_never_torn() {
             let tt = &tt;
             s.spawn(move || {
                 for i in 0..20_000u64 {
-                    let h = H1 + (i % 64);
+                    let h = H1.wrapping_add(i << 58);
                     tt.store(h, Entry::new(t, t as i16 * 100, t as i8, EXACT));
                     if let Some(e) = tt.probe(h) {
                         assert_eq!((e.score, e.depth), (e.mv as i16 * 100, e.mv as i8), "torn entry {e:?}");

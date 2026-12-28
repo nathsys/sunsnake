@@ -117,20 +117,13 @@ fn from_tt(score: i32, ply: i32) -> i32 {
     }
 }
 
-/// Whether a quiet move attacks the enemy king from its new square.
-fn attacks_king(pos: &Position, m: Move) -> bool {
-    let (from, to, _) = decode(m);
-    let occ = pos.occ & !(1 << from);
-    let seen = match (pos.piece_on(from), pos.player) {
-        (PAWN, Player::White) => pawn_attacks::<White>(1 << to),
-        (PAWN, Player::Black) => pawn_attacks::<Black>(1 << to),
-        (KNIGHT, _) => knight_attacks(to),
-        (BISHOP, _) => bishop_attacks(to, occ),
-        (ROOK, _) => rook_attacks(to, occ),
-        (QUEEN, _) => bishop_attacks(to, occ) | rook_attacks(to, occ),
-        _ => 0,
-    };
-    seen & pos.pieces_of(pos.player as usize ^ 1)[KING] != 0
+/// Squares from which each type of piece attacks the enemy king.
+fn check_squares(pos: &Position) -> [BitBoard; 6] {
+    let king = pos.pieces_of(pos.player as usize ^ 1)[KING];
+    let k = king.trailing_zeros() as Square;
+    let pawns = if pos.player == Player::White { pawn_attacks::<Black>(king) } else { pawn_attacks::<White>(king) };
+    let (bishop, rook) = (bishop_attacks(k, pos.occ), rook_attacks(k, pos.occ));
+    [pawns, knight_attacks(k), bishop, rook, bishop | rook, 0]
 }
 
 pub struct Search<'a, 'b, H: Host> {
@@ -466,6 +459,12 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         r.clamp(0, depth - 2)
     }
 
+    /// Whether this quiet move and all later ones are too unlikely to raise alpha.
+    fn too_late(&self, i: usize, depth: i32, eval: i32, alpha: i32, improving: bool) -> bool {
+        (depth <= LMP_MAX_DEPTH && i >= lmp_limit(depth, improving))
+            || (depth <= FUTILITY_MAX_DEPTH && eval + futility_margin(depth) <= alpha)
+    }
+
     /// Whether a later quiet move is so unlikely to raise alpha that it is not searched.
     #[allow(clippy::too_many_arguments)]
     fn skip_quiet(
@@ -484,8 +483,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             let cont = self.learned.cont.get(ply).into_iter().flatten();
             self.hist(pos, m, ply) + cont.map(|c| c[pos.piece_on(from)][to] as i32).sum::<i32>()
         };
-        (depth <= LMP_MAX_DEPTH && i >= lmp_limit(depth, improving))
-            || (depth <= FUTILITY_MAX_DEPTH && eval + futility_margin(depth) <= alpha)
+        self.too_late(i, depth, eval, alpha, improving)
             || (depth <= HISTORY_PRUNE_MAX_DEPTH && score() < history_prune_margin(depth))
             || (depth <= SEE_QUIET_MAX_DEPTH && !see_ge(pos, m, see_quiet_margin(depth)))
     }
@@ -617,6 +615,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         let (mut best, mut best_score) = (0, -INF);
         let mut quiets = [0u16; 64];
         let mut nq = 0;
+        let mut checks = None;
 
         for i in 0usize.. {
             let Some(m) = picker.next(pos, &self.learned.quiet, self.learned.cont.get(p)) else {
@@ -633,9 +632,19 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             // Pruning of unlikely moves, once there is one that does not get mated.
             let may_skip = !in_check && best_score > -(MATE - MAX_PLY);
             let quiet = m & (CAPTURE | PROMOTION) == 0;
-            let skip = |s: &Self| s.skip_quiet(pos, m, i, depth, p, eval, alpha, improving) && !attacks_king(pos, m);
-            if may_skip && quiet && skip(self) {
-                continue;
+            if may_skip && quiet && self.skip_quiet(pos, m, i, depth, p, eval, alpha, improving) {
+                let checks = checks.get_or_insert_with(|| check_squares(pos));
+                let gives_check = |m| {
+                    let (from, to, _) = decode(m);
+                    checks[pos.piece_on(from)] >> to & 1 != 0
+                };
+                // No later quiet move can do better, so only the checks are left.
+                if self.too_late(i, depth, eval, alpha, improving) {
+                    picker.keep_quiets(gives_check);
+                }
+                if !gives_check(m) {
+                    continue;
+                }
             }
             if may_skip && m & CAPTURE != 0 && self.skip_capture(pos, m, depth, eval, alpha) {
                 continue;

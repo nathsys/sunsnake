@@ -1,27 +1,31 @@
 use crate::*;
 use core::{
     fmt,
+    mem::MaybeUninit,
     ops::{Deref, DerefMut},
+    slice,
 };
 
 pub const MAX_MOVES: usize = 256;
 
 /// Array of fixed length instead of vector since we use no_std.
 pub struct MoveList {
-    moves: [Move; MAX_MOVES],
+    moves: [MaybeUninit<Move>; MAX_MOVES],
     len: usize,
 }
 
 impl Deref for MoveList {
     type Target = [Move];
     fn deref(&self) -> &[Move] {
-        &self.moves[..self.len]
+        // SAFETY: the first len moves are written.
+        unsafe { slice::from_raw_parts(self.moves.as_ptr().cast(), self.len) }
     }
 }
 
 impl DerefMut for MoveList {
     fn deref_mut(&mut self) -> &mut [Move] {
-        &mut self.moves[..self.len]
+        // SAFETY: the first len moves are written.
+        unsafe { slice::from_raw_parts_mut(self.moves.as_mut_ptr().cast(), self.len) }
     }
 }
 
@@ -34,7 +38,7 @@ trait Sink {
 impl Sink for MoveList {
     #[inline(always)]
     fn push(&mut self, m: Move) {
-        self.moves[self.len] = m;
+        self.moves[self.len].write(m);
         self.len += 1;
     }
 
@@ -56,7 +60,7 @@ impl Sink for MoveList {
 
 impl Default for MoveList {
     fn default() -> Self {
-        Self { moves: [0; MAX_MOVES], len: 0 }
+        Self { moves: [const { MaybeUninit::uninit() }; MAX_MOVES], len: 0 }
     }
 }
 
@@ -178,14 +182,14 @@ fn en_passant<P: Side>(p: &Position, sink: &mut impl Sink, k: Square) {
 
 #[inline(always)]
 pub fn generate_moves<P: Side>(p: &Position) -> MoveList {
-    let mut list = MoveList { moves: [0; MAX_MOVES], len: 0 };
+    let mut list = MoveList::default();
     generate::<P>(p, &mut list, !0);
     list
 }
 
 #[inline(always)]
 pub fn generate_captures<P: Side>(p: &Position) -> MoveList {
-    let mut list = MoveList { moves: [0; MAX_MOVES], len: 0 };
+    let mut list = MoveList::default();
     generate::<P>(p, &mut list, 0);
     list
 }
