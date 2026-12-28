@@ -271,6 +271,8 @@ The chess pieces in the browser version and the network picture are from [chess-
 
 The replay is made from the animation that Lichess exports for every game.
 
+Sunsnake is designed and supervised by a human. AI was used to accelerate experimentation and to help develop parts of the code.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
