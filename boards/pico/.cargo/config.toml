@@ -1,0 +1,11 @@
+[build]
+target = "thumbv6m-none-eabi"
+
+[target.thumbv6m-none-eabi]
+runner = [
+    "sh",
+    "-c",
+    "stty -F /dev/ttyACM0 1200 && sleep 2; picotool load -u -v -x -t elf $0",
+]
+
+rustflags = ["-C", "link-arg=-Tlink.x"]

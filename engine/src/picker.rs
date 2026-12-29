@@ -23,10 +23,16 @@ pub fn danger(threats: BitBoard, from: Square, to: Square) -> usize {
     (threats >> from & 1) as usize * 2 + (threats >> to & 1) as usize
 }
 
+/// Score of a move, smaller without the continuation history to save stack on microcontrollers.
+#[cfg(feature = "cont-history")]
+type Score = i32;
+#[cfg(not(feature = "cont-history"))]
+type Score = i16;
+
 /// Hands out moves in stages, generating and scoring each group only when it is reached.
 pub struct MovePicker {
     moves: MoveList,
-    scores: [MaybeUninit<i32>; MAX_MOVES],
+    scores: [MaybeUninit<Score>; MAX_MOVES],
     stage: u8,
     tt_move: Move,
     threats: BitBoard,
@@ -65,10 +71,11 @@ impl MovePicker {
     }
 
     /// Index of the best scored move in a range.
+    #[allow(clippy::unnecessary_cast)]
     fn best(&self, start: usize, end: usize) -> usize {
         // The place in the low bits lets one maximum give both, with the first move winning a tie.
         // SAFETY: each stage writes the scores of its moves before asking for the best one.
-        let score = |s: &MaybeUninit<i32>| unsafe { s.assume_init() };
+        let score = |s: &MaybeUninit<Score>| unsafe { s.assume_init() } as i32;
         let keys = self.scores[start..end].iter().zip(0..).map(|(s, i)| score(s) << 8 | (255 - i));
         start + 255 - (keys.max().unwrap_or(255) & 255) as usize
     }
@@ -107,7 +114,7 @@ impl MovePicker {
                 self.moves.swap(i, len);
             } else if m & (CAPTURE | PROMOTION) != 0 {
                 self.moves.swap(i, noisy);
-                self.scores[noisy].write(noisy_score(pos, m));
+                self.scores[noisy].write(noisy_score(pos, m) as Score);
                 noisy += 1;
                 i += 1;
             } else {
@@ -151,7 +158,7 @@ impl MovePicker {
                         let piece = pos.piece_on(from);
                         let c: i32 = cont.iter().flatten().map(|c| c[piece][to] as i32).sum();
                         let h = his[danger(self.threats, from, to)][pos.player as usize][piece][to] as i32;
-                        self.scores[i].write(h + c);
+                        self.scores[i].write((h + c) as Score);
                     }
                     self.stage = QUIETS;
                 }

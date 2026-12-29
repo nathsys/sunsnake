@@ -33,6 +33,11 @@ macro_rules! add_pair {
     };
 }
 
+/// Returns the weights of a feature.
+pub fn row(weights: &[Accumulator], f: usize) -> &Accumulator {
+    &weights[f]
+}
+
 /// Writes acc + add - sub into out.
 #[unsafe(naked)]
 pub extern "C" fn add_sub(out: &mut MaybeUninit<Accumulator>, acc: &Accumulator, add: &Accumulator, sub: &Accumulator) {

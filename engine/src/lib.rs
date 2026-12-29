@@ -10,6 +10,8 @@ pub mod history;
 #[cfg(feature = "big-net")]
 mod layers;
 pub mod learned;
+#[cfg(feature = "m0")]
+mod m0;
 #[cfg(feature = "nnue")]
 pub mod nnue;
 pub mod params;

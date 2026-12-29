@@ -16,3 +16,5 @@ default = ["nnue"]
 nnue = ["sunsnake/nnue"]
 # Network code in assembly, for chips with a Cortex-M4 or M7.
 dsp = ["nnue", "sunsnake/dsp"]
+# Network code in assembly for a Cortex-M0+, with the weights it needs most in 64 KB of RAM.
+m0 = ["nnue", "sunsnake/m0"]

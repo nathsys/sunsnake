@@ -3,6 +3,8 @@ use crate::buckets::{BUCKETS, king_key};
 use crate::dsp::{self, dot};
 #[cfg(feature = "big-net")]
 use crate::layers::Output;
+#[cfg(feature = "m0")]
+use crate::m0::{self as dsp, dot};
 use core::mem::MaybeUninit;
 use sunsnake_core::*;
 
@@ -18,15 +20,34 @@ pub(crate) const QA: i32 = 255;
 #[cfg(not(feature = "big-net"))]
 const QB: i32 = 64;
 
+/// Number type of an accumulator, two values in one on a Cortex-M0+ because it has no 16-bit additions.
+#[cfg(not(feature = "m0"))]
+type Lane = i16;
+#[cfg(feature = "m0")]
+type Lane = i32;
+pub(crate) const LANES: usize = HIDDEN * 2 / size_of::<Lane>();
+
 #[cfg(feature = "big-net")]
 pub static NET: Network = unsafe { core::mem::transmute(*include_bytes!("../net512.bin")) };
-#[cfg(not(feature = "big-net"))]
+#[cfg(not(any(feature = "big-net", feature = "m0")))]
 pub static NET: Network = unsafe { core::mem::transmute(*include_bytes!("../net.bin")) };
+#[cfg(feature = "m0")]
+#[allow(long_running_const_eval)]
+pub static NET: Network = {
+    let mut net: Network = unsafe { core::mem::transmute(*include_bytes!("../net.bin")) };
+    net.feature_bias = dsp::pair(net.feature_bias);
+    let mut f = 0;
+    while f < net.feature_weights.len() {
+        net.feature_weights[f] = dsp::pair(net.feature_weights[f]);
+        f += 1;
+    }
+    net
+};
 
 #[repr(C, align(64))]
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Accumulator {
-    pub vals: [i16; HIDDEN],
+    pub vals: [Lane; LANES],
 }
 
 #[repr(C)]
@@ -77,7 +98,7 @@ impl Accumulator {
     /// Adds the weights of a feature.
     #[inline(always)]
     pub fn add(&mut self, net: &Network, f: usize) {
-        for i in 0..HIDDEN {
+        for i in 0..LANES {
             self.vals[i] += net.feature_weights[f].vals[i];
         }
     }
@@ -85,7 +106,7 @@ impl Accumulator {
     /// Subtracts the weights of a feature.
     #[inline(always)]
     pub fn sub(&mut self, net: &Network, f: usize) {
-        for i in 0..HIDDEN {
+        for i in 0..LANES {
             self.vals[i] -= net.feature_weights[f].vals[i];
         }
     }
@@ -100,10 +121,10 @@ impl Accumulator {
         out: &mut MaybeUninit<Accumulator>,
     ) {
         let (add, sub) = (add.map(|f| &net.feature_weights[f].vals), sub.map(|f| &net.feature_weights[f].vals));
-        let out = out.as_mut_ptr().cast::<i16>();
-        for i in 0..HIDDEN {
+        let out = out.as_mut_ptr().cast::<Lane>();
+        for i in 0..LANES {
             let v = add.iter().fold(self.vals[i], |v, w| v + w[i]);
-            // SAFETY: an accumulator is HIDDEN values of 16 bits.
+            // SAFETY: an accumulator is an array of lanes.
             unsafe { out.add(i).write(sub.iter().fold(v, |v, w| v - w[i])) };
         }
     }
@@ -146,9 +167,9 @@ pub fn after_move(
         }
         let input = |color, piece, s| base + (feature(p, color, piece, s) ^ mirror);
         let (add, sub) = (input(us, placed, to), input(us, moved, from));
-        #[cfg(feature = "dsp")]
+        #[cfg(any(feature = "dsp", feature = "m0"))]
         if rook.is_none() {
-            let row = |f: usize| &net.feature_weights[f];
+            let row = |f| dsp::row(&net.feature_weights, f);
             let (add, sub) = (row(add), row(sub));
             match captured {
                 Some((piece, s)) => {
@@ -185,13 +206,13 @@ impl Output {
 }
 
 /// Returns the sum of the activated neurons times their output weights.
-#[cfg(not(any(feature = "big-net", feature = "dsp")))]
+#[cfg(not(any(feature = "big-net", feature = "dsp", feature = "m0")))]
 #[inline(always)]
 fn dot(acc: &Accumulator, weights: &Accumulator) -> i32 {
     acc.vals.iter().zip(&weights.vals).map(|(&x, &w)| lizard(x, w)).sum()
 }
 
-#[cfg(not(any(feature = "big-net", feature = "dsp")))]
+#[cfg(not(any(feature = "big-net", feature = "dsp", feature = "m0")))]
 #[inline(always)]
 fn lizard(x: i16, w: i16) -> i32 {
     let v = x.clamp(0, QA as i16);

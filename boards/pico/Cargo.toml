@@ -1,0 +1,28 @@
+[package]
+name = "sunsnake-pico"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+authors = ["Nathanael Mohanu"]
+description = "Sunsnake chess engine on a Raspberry Pi Pico."
+license = "MIT"
+publish = false
+
+[dependencies]
+cortex-m = "0.7"
+cortex-m-rt = "0.7"
+panic-halt = "1.0"
+rp2040-boot2 = "0.3"
+rp2040-hal = { version = "0.12", features = ["rt", "critical-section-impl", "disable-intrinsics"] }
+sunsnake-embedded = { path = "../../embedded", features = ["m0"] }
+usb-device = "0.3"
+usbd-serial = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = true
+
+[workspace]

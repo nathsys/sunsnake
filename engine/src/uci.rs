@@ -6,7 +6,8 @@ use crate::{Host, history::History};
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use sunsnake_core::{Move, Position, is_legal_dyn, make_move_dyn, move_to_string, parse_move};
 
-const BUFFSIZE: usize = 8192;
+/// Longest input line, smaller on a microcontroller.
+const BUFFSIZE: usize = if cfg!(target_os = "none") { 4096 } else { 8192 };
 pub const DEFAULT_HASH_MB: usize = 16;
 pub const MAX_HASH_MB: usize = 65536;
 pub const MAX_THREADS: usize = 64;
@@ -147,8 +148,10 @@ fn go<H: Host>(host: &mut H, game: &mut Game, args: &str) -> (Option<Move>, bool
     };
     let mut result = (None, false);
     host.parallel(game.options.threads, &helper, &mut |host| {
-        let search = Search::new(host, &mut game.history, &mut game.learned, tt, budget);
-        let mut search = if ponder { search.pondering() } else { search };
+        let mut search = Search::new(host, &mut game.history, &mut game.learned, tt, budget);
+        if ponder {
+            search.ponder();
+        }
         result = search.search(&pos, depth);
         stop.store(true, Relaxed);
     });

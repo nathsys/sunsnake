@@ -23,19 +23,27 @@ jobs:
 
   board:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - board: nucleo-f411re
+            target: thumbv7em-none-eabihf
+          - board: pico
+            target: thumbv6m-none-eabi
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
-          targets: thumbv7em-none-eabihf
+          targets: ${{ matrix.target }}
       - run: cargo fmt --check
       - run: cargo fmt --check
-        working-directory: boards/nucleo-f411re
+        working-directory: boards/${{ matrix.board }}
       - run: cargo clippy --release -- -D warnings
-        working-directory: boards/nucleo-f411re
+        working-directory: boards/${{ matrix.board }}
       - run: cargo build --release
-        working-directory: boards/nucleo-f411re
+        working-directory: boards/${{ matrix.board }}
 
   web:
     runs-on: ubuntu-latest

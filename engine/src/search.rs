@@ -217,11 +217,10 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
     }
 
     /// Searches without limits until ponderhit, then switches to the real budget.
-    pub fn pondering(mut self) -> Self {
+    pub fn ponder(&mut self) {
         self.ponder_limits = self.limits;
         self.limits = Limits { soft: u32::MAX, hard: u32::MAX };
         self.pondering = true;
-        self
     }
 
     fn store(&mut self, hash: Hash, mv: Move, score: i32, depth: i32, bound: u8, ply: i32) {
