@@ -9,6 +9,8 @@
 [![Blitz rating](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Flichess.org%2Fapi%2Fuser%2Fsunsnake-engine&query=%24.perfs.blitz.rating&style=for-the-badge&label=blitz%20rating&color=257de0)](https://lichess.org/@/sunsnake-engine/perf/blitz)
 [![Checks](https://img.shields.io/github/actions/workflow/status/nathsys/sunsnake/ci.yml?branch=main&style=for-the-badge&label=checks)](https://github.com/nathsys/sunsnake/actions)
 
+[![Play the Pico on lichess](https://img.shields.io/badge/Play_the_Pico-on_lichess-c51a4a?style=for-the-badge&logo=raspberrypi&logoColor=white)](https://lichess.org/@/sunsnake-pico)
+
 [Strength](#how-strong-is-it) | [On a microcontroller](#on-a-microcontroller) | [Add your own board](#using-another-microcontroller) | [How it works](#how-it-works) | [Results](#results) | [Building](#building) | [Features](#features)
 
 </div>
@@ -20,7 +22,7 @@
 
 Sunsnake judges positions with a neural network that was trained only on its own data: games the engine played against itself, with its own scores.
 
-On a PC Sunsnake works in any chess program that supports UCI. You can also [play against it in your browser](https://nathsys.dev/sunsnake/) or challenge it on Lichess, with the buttons at the top.
+On a PC Sunsnake works in any chess program that supports UCI. You can also [play against it in your browser](https://nathsys.dev/sunsnake/) or challenge it on Lichess, with the buttons at the top. A Raspberry Pi Pico plays there too, from its own account.
 
 For embedded devices it is a framework that you can build your own chess computer on. The search, the network, the UCI commands and the time control are all there and don't depend on a chip. You only write the code for the clock, the serial port and a timer. There are complete examples for the [NUCLEO-F411RE](boards/nucleo-f411re) and the [Raspberry Pi Pico](boards/pico), and [a guide](#using-another-microcontroller) for adding your own board.
 
