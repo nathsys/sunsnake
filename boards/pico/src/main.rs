@@ -22,11 +22,6 @@ const CRYSTAL_FREQ: u32 = 12_000_000;
 
 const CLOCK_MHZ: u32 = 200;
 
-/// Bit of the LED, which is on pin 25.
-const LED: u32 = 1 << 25;
-
-const BLINK_MS: u32 = 100;
-
 /// Hash table of 64 KB.
 static TABLE: [Slot; 8192] = [const { Slot::new() }; 8192];
 
@@ -57,20 +52,7 @@ fn USBCTRL_IRQ() {
 
 #[exception]
 fn SysTick() {
-    static mut MS: u32 = 0;
     tick();
-    *MS += 1;
-    if MS.is_multiple_of(BLINK_MS) {
-        // SAFETY: writing this register changes only the LED.
-        unsafe { (*pac::SIO::PTR).gpio_out_xor().write(|w| w.bits(LED)) };
-    }
-}
-
-/// Waits for an interrupt with the LED off, so that it only blinks while the engine is thinking.
-fn sleep() {
-    // SAFETY: writing this register changes only the LED.
-    unsafe { (*pac::SIO::PTR).gpio_out_clr().write(|w| w.bits(LED)) };
-    cortex_m::asm::wfi();
 }
 
 /// Sends text to the PC.
@@ -157,10 +139,6 @@ fn main() -> ! {
     let usb = setup_pll_blocking(dp.PLL_USB, CRYSTAL_FREQ.Hz(), PLL_USB_48MHZ, &mut clocks, &mut dp.RESETS).unwrap();
     clocks.init_default(&xosc, &sys, &usb).unwrap();
 
-    let sio = hal::Sio::new(dp.SIO);
-    let pins = hal::gpio::Pins::new(dp.IO_BANK0, dp.PADS_BANK0, sio.gpio_bank0, &mut dp.RESETS);
-    let _led = pins.gpio25.into_push_pull_output();
-
     let bus = hal::usb::UsbBus::new(dp.USBCTRL_REGS, dp.USBCTRL_DPRAM, clocks.usb_clock, true, &mut dp.RESETS);
     let bus = cortex_m::singleton!(: UsbBusAllocator<UsbBus> = UsbBusAllocator::new(bus)).unwrap();
 
@@ -179,5 +157,5 @@ fn main() -> ! {
     syst.enable_interrupt();
     syst.enable_counter();
 
-    run(Board { serial: Output, table: &TABLE, stack_end: heap_start() as usize, sleep })
+    run(Board { serial: Output, table: &TABLE, stack_end: heap_start() as usize, sleep: cortex_m::asm::wfi })
 }

@@ -109,7 +109,7 @@ The Cortex-M0+ in the Pico doesn't have that instruction. There, two weights are
 
 ## Using another microcontroller
 
-The [embedded](embedded) crate has everything that is the same on every chip. The code for the Nucleo is 68 lines, and yours will look a lot like it. The Pico needs 183, because it also does the USB connection and the copying to RAM. The engine compiles for the Cortex-M3 too, but it hasn't run on one yet.
+The [embedded](embedded) crate has everything that is the same on every chip. The code for the Nucleo is 68 lines, and yours will look a lot like it. The Pico needs 161, because it also does the USB connection and the copying to RAM. The engine compiles for the Cortex-M3 too, but it hasn't run on one yet.
 
 This is roughly what a chip needs:
 
