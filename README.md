@@ -14,13 +14,13 @@
 </div>
 
 <p align="center">
-  <img alt="A NUCLEO-F411RE in front of a screen where the output of its search scrolls by" src="docs/nucleo.webp" width="380"><br>
-  <em>The example board thinking during a game against Stockfish</em>
+  <img alt="A Raspberry Pi Pico next to a pen, in front of a screen where the output of its search scrolls by" src="docs/pico.webp" width="380"><br>
+  <em>A Raspberry Pi Pico thinking during a game against Stockfish</em>
 </p>
 
 On a PC Sunsnake works in any chess program that supports UCI. You can also [play against it in your browser](https://nathsys.dev/sunsnake/) or challenge it on Lichess, with the buttons at the top.
 
-For embedded devices it is a framework that you can build your own chess computer on. The search, the network, the UCI commands and the time control are all there and don't depend on a chip. You only write the code for the clock, the serial port and a timer. There is a [complete example](boards/nucleo-f411re) for a board with 128 KB of RAM, and [a guide](#using-another-microcontroller) for adding your own.
+For embedded devices it is a framework that you can build your own chess computer on. The search, the network, the UCI commands and the time control are all there and don't depend on a chip. You only write the code for the clock, the serial port and a timer. There are complete examples for the [NUCLEO-F411RE](boards/nucleo-f411re) and the [Raspberry Pi Pico](boards/pico), and [a guide](#using-another-microcontroller) for adding your own board.
 
 Positions are judged by a neural network that was trained only on games the engine played against itself. The engine doesn't use the standard library, never allocates memory and has no dependencies.
 
@@ -47,25 +47,26 @@ The nicest win so far is [this game](https://lichess.org/1ty2dJFv) against a bot
   <em>Sunsnake plays white and wins on move 48</em>
 </p>
 
-The desktop and the microcontroller run almost the same search, with a different network:
+The desktop and the microcontrollers run almost the same search, with a different network:
 
 <div align="center">
 
-|                                          | Desktop                   | NUCLEO-F411RE      |
-| ---------------------------------------- | ------------------------- | ------------------ |
-| Processor                                | Ryzen 9 7900X, one thread | Cortex-M4, 100 MHz |
-| Hash table                               | 256 MB                    | 16 KB              |
-| Network                                  | 3.1 MB                    | 386 KB             |
-| Positions per second                     | 3.7 million               | 12,000             |
-| Depth after 5 seconds, starting position | 22                        | 10                 |
+|                                          | Desktop                   | NUCLEO-F411RE      | Raspberry Pi Pico   |
+| ---------------------------------------- | ------------------------- | ------------------ | ------------------- |
+| Processor                                | Ryzen 9 7900X, one thread | Cortex-M4, 100 MHz | Cortex-M0+, 200 MHz |
+| Hash table                               | 256 MB                    | 16 KB              | 64 KB               |
+| Network                                  | 3.1 MB                    | 386 KB             | 386 KB              |
+| Positions per second                     | 3.7 million               | 12,000             | 13,000              |
+| Depth after 5 seconds, starting position | 22                        | 11                 | 11                  |
 
 </div>
 
 ## On a microcontroller
 
 <p align="center">
-  <img alt="The Nucleo on a wooden chess board" src="docs/nucleo.jpg" width="380"><br>
-  <em>The NUCLEO-F411RE, with an engine that fills almost all of its flash</em>
+  <img alt="The Nucleo on a wooden chess board" src="docs/nucleo.jpg" width="380">
+  <img alt="A Raspberry Pi Pico next to a pen, in front of a screen with the output of its search" src="docs/pico.jpg" width="380"><br>
+  <em>The NUCLEO-F411RE and the Raspberry Pi Pico</em>
 </p>
 
 The example board is the NUCLEO-F411RE from ST. It has 512 KB of flash, and the engine fills 479 KB of it. Most of that is the network. The hash table gets 16 KB of RAM, and most of the rest is stack for the search.
@@ -75,6 +76,17 @@ It speaks UCI over the USB cable, so a chess program on the PC can use the board
 The search keeps an eye on the stack and stops going deeper when it is almost full.
 
 The board also played 20 games at 3+2 against Stockfish limited to 2600 Elo. It won 17, drew 2 and lost 1.
+
+### Raspberry Pi Pico
+
+The Pico has a simpler processor, but twice as much RAM. Its rating is about 2900 on Stockfish's scale, which is not the same as a Lichess rating. This is an estimate from 379 games at 3+2 against Stockfish limited to 2800 and 3000 Elo, played on a PC that was held to the speed and the memory of the Pico.
+
+The flash is what makes it slow. The first version looked at only 630 positions per second, because the processor was waiting for code and weights most of the time. Four changes made it 20 times faster:
+
+- The flash is read over four wires instead of one.
+- The code that runs for every position is copied to RAM at the start.
+- The 128 rows of weights that were used last stay in RAM. A search moves the same pieces between the same squares all the time, so about nine out of ten rows are already there. The others are read from flash in one transfer.
+- The processor runs at 200 MHz instead of 125.
 
 ### Assembly
 
@@ -91,9 +103,11 @@ sadd16 r7, r7, r11
 
 This made the engine 1.9 times faster. The code is in [`engine/src/dsp.rs`](engine/src/dsp.rs) and depends only on the type of processor, not on the chip. Any board with a Cortex-M4 or M7 can turn it on with the `dsp` feature, and other boards use the same loops in Rust.
 
+The Cortex-M0+ in the Pico doesn't have that instruction. There, two weights are stored as one 32-bit number in such a way that a normal addition adds both. That code is in [`engine/src/m0.rs`](engine/src/m0.rs).
+
 ## Using another microcontroller
 
-The [embedded](embedded) crate has everything that is the same on every chip. The code for the Nucleo is 68 lines, and yours will look a lot like it. The engine also compiles for the smaller Cortex-M0+ and M3, but the Nucleo is the only board it has run on so far.
+The [embedded](embedded) crate has everything that is the same on every chip. The code for the Nucleo is 68 lines, and yours will look a lot like it. The Pico needs 183, because it also does the USB connection and the copying to RAM. The engine compiles for the Cortex-M3 too, but it hasn't run on one yet.
 
 This is roughly what a chip needs:
 
@@ -108,11 +122,11 @@ This is roughly what a chip needs:
 
 The flash sizes are from the Nucleo, and the RAM was tested in an emulator. With less RAM the engine still runs, but it has to stop most lines early. Leaving out the network makes it a lot weaker. To do that, put `default-features = false` in the place of the `dsp` feature in `Cargo.toml`.
 
-To add a board, copy `boards/nucleo-f411re` to a new folder in `boards` and change four files:
+To add a board, copy `boards/nucleo-f411re` to a new folder in `boards` and change the four files below. For a chip with a Cortex-M0+ or slow flash, `boards/pico` is the better start.
 
 1. `memory.x` has the size of the flash and the RAM.
 2. `.cargo/config.toml` has the Rust target and the name of the chip for [probe-rs](https://probe.rs).
-3. `Cargo.toml` has the hardware library for the chip. Keep the `dsp` feature for a Cortex-M4 or M7, which turns on the assembly, and remove it for anything else.
+3. `Cargo.toml` has the hardware library for the chip. Keep the `dsp` feature for a Cortex-M4 or M7, which turns on the assembly. A Cortex-M0+ can use `m0` instead, which needs 64 KB more RAM and a function that copies from flash. Leave both out for anything else.
 4. `src/main.rs` sets up the hardware and starts the engine.
 
 This is what `main.rs` comes down to. `setup` and `read_byte` are the parts you write for your chip:
@@ -230,7 +244,7 @@ cargo build --release --no-default-features   # evaluation without a network
 
 The desktop engine ends up in `target/release/sunsnake` and works in any chess program that supports UCI. It has two options, `Hash` in MB and `Threads`.
 
-To run it on the Nucleo, connect the board and use `cargo run --release` in `boards/nucleo-f411re`. This needs [probe-rs](https://probe.rs).
+To run it on a board, connect it and use `cargo run --release` in its folder. The Nucleo needs [probe-rs](https://probe.rs) for this and the Pico needs [picotool](https://github.com/raspberrypi/picotool). Hold the BOOTSEL button while you connect the Pico for the first time.
 
 The [browser version](https://nathsys.dev/sunsnake/) is the same engine as WebAssembly, with the network for microcontrollers. To run it yourself you need the Rust target `wasm32-unknown-unknown` and any web server:
 
