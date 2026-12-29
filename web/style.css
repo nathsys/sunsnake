@@ -43,7 +43,7 @@ h1 { font-size: 28px; line-height: 1.1; }
 button, select { font: inherit; font-size: 14px; color: inherit; background: none; border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
 select option { background: var(--back); }
 button:hover { border-color: var(--blue); }
-label { display: flex; align-items: center; justify-content: space-between; }
+label:not([hidden]) { display: flex; align-items: center; justify-content: space-between; }
 #colors { display: grid; grid-template-columns: 38.4px 1fr 1fr; padding: 0 4px; margin-bottom: -10px; font-size: 13px; color: var(--soft); }
 #colors span:first-child { grid-column: 2; }
 #moves { list-style: none; padding: 0; height: 190px; overflow-y: auto; border: solid var(--line); border-width: 1px 0; font-variant-numeric: tabular-nums; }
