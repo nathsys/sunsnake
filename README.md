@@ -11,7 +11,7 @@
 
 [![Play the Pico on lichess](https://img.shields.io/badge/Play_the_Pico-on_lichess-c51a4a?style=for-the-badge&logo=raspberrypi&logoColor=white)](https://lichess.org/@/sunsnake-pico)
 
-[Strength](#how-strong-is-it) | [On a microcontroller](#on-a-microcontroller) | [Add your own board](#using-another-microcontroller) | [How it works](#how-it-works) | [Results](#results) | [Building](#building) | [Features](#features)
+[Strength](#how-strong-is-it) | [On a microcontroller](#on-a-microcontroller) | [Add your own board](#using-another-microcontroller) | [How it works](#how-it-works) | [Results](#results) | [Download](#download) | [Building](#building) | [Features](#features)
 
 </div>
 
@@ -235,6 +235,16 @@ Plenty of ideas didn't make it:
 | Training on data from Leela Chess Zero        | -2&nbsp;+/-&nbsp;9   | No better than training longer on its own games                                                       |
 | Showing the network which pieces are attacked | +7&nbsp;+/-&nbsp;12  | Measured with the same number of positions, where it needed at least 15 to make up for the lost speed |
 | Correcting the score by pawn structure        | -28&nbsp;+/-&nbsp;16 | Won its first match, then lost when combined with another change                                      |
+
+## Download
+
+The [latest release](https://github.com/nathsys/sunsnake/releases/latest) has ready-made files:
+
+- **Windows, Linux and macOS:** add the file as a UCI engine in your chess program. On Linux and macOS, make it executable first with `chmod +x`. Windows and Linux need a processor with AVX2, which most have had since about 2015. The macOS file is for Apple chips.
+- **Raspberry Pi Pico:** hold the BOOTSEL button while you connect the board, and copy the `.uf2` file to the drive that appears.
+- **NUCLEO-F411RE:** copy the `.bin` file to the drive of the board.
+
+Both boards then speak UCI over their serial port.
 
 ## Building
 
