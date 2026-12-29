@@ -2,7 +2,7 @@
 
 # Sunsnake
 
-**A chess engine in Rust for desktops and microcontrollers**
+**A chess engine in Rust for desktops and microcontrollers, trained entirely on its own games**
 
 [![Play in your browser](https://img.shields.io/badge/Play_in-your_browser-257de0?style=for-the-badge)](https://nathsys.dev/sunsnake/)
 [![Play on lichess](https://img.shields.io/badge/Play_on-lichess-000000?style=for-the-badge&logo=lichess&logoColor=white)](https://lichess.org/@/sunsnake-engine)
@@ -18,11 +18,13 @@
   <em>A Raspberry Pi Pico thinking during a game against Stockfish</em>
 </p>
 
+Sunsnake judges positions with a neural network that was trained only on its own data: games the engine played against itself, with its own scores.
+
 On a PC Sunsnake works in any chess program that supports UCI. You can also [play against it in your browser](https://nathsys.dev/sunsnake/) or challenge it on Lichess, with the buttons at the top.
 
 For embedded devices it is a framework that you can build your own chess computer on. The search, the network, the UCI commands and the time control are all there and don't depend on a chip. You only write the code for the clock, the serial port and a timer. There are complete examples for the [NUCLEO-F411RE](boards/nucleo-f411re) and the [Raspberry Pi Pico](boards/pico), and [a guide](#using-another-microcontroller) for adding your own board.
 
-Positions are judged by a neural network that was trained only on games the engine played against itself. The engine doesn't use the standard library, never allocates memory and has no dependencies.
+The engine doesn't use the standard library, never allocates memory and has no dependencies.
 
 ## How strong is it?
 
@@ -207,7 +209,7 @@ You can watch the small network at work in the [browser version](https://nathsys
 </picture>
 </p>
 
-The engine plays against itself from random openings and saves the positions with its own score and the result of the game. The network learns to predict a mix of the two. A better network plays better games, and those are the training data for the next one.
+The engine plays against itself and saves the positions with its own score and the result of the game. The games start from random openings or from positions in its own games on Lichess. The network learns to predict a mix of the two. A better network plays better games, and those are the training data for the next one.
 
 The desktop network was trained on 1.5 billion positions and the small one on 1.4 billion, with [bullet](https://github.com/jw1912/bullet).
 
