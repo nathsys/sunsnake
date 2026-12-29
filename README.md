@@ -77,11 +77,11 @@ It speaks UCI over the USB cable, so a chess program on the PC can use the board
 
 The search keeps an eye on the stack and stops going deeper when it is almost full.
 
-The board also played 20 games at 3+2 against Stockfish limited to 2600 Elo. It won 17, drew 2 and lost 1.
+The board also played 20 games at 3+2 against Stockfish limited to 2600 Elo. It won 17, drew 2 and lost 1. Its rating is about 2900 on Stockfish's scale, which is not the same as a Lichess rating. This is an estimate from 300 games at 3+2 against Stockfish limited to 2800 Elo, played on a PC that was held to the speed and the memory of the board.
 
 ### Raspberry Pi Pico
 
-The Pico has a simpler processor, but twice as much RAM. Its rating is about 2900 on Stockfish's scale, which is not the same as a Lichess rating. This is an estimate from 379 games at 3+2 against Stockfish limited to 2800 and 3000 Elo, played on a PC that was held to the speed and the memory of the Pico.
+The Pico has a simpler processor, but twice as much RAM. Its rating is also about 2900 on Stockfish's scale. This comes from 379 games played in the same way, against Stockfish limited to 2800 and 3000 Elo.
 
 The flash is what makes it slow. The first version looked at only 630 positions per second, because the processor was waiting for code and weights most of the time. Four changes made it 20 times faster:
 
