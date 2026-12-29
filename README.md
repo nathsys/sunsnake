@@ -195,7 +195,7 @@ You can watch the small network at work in the [browser version](https://nathsys
 
 The engine plays against itself from random openings and saves the positions with its own score and the result of the game. The network learns to predict a mix of the two. A better network plays better games, and those are the training data for the next one.
 
-Both networks were trained on 1.4 billion positions, with [bullet](https://github.com/jw1912/bullet).
+The desktop network was trained on 1.5 billion positions and the small one on 1.4 billion, with [bullet](https://github.com/jw1912/bullet).
 
 ## Results
 

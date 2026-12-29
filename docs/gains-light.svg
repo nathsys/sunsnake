@@ -1,14 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="540" viewBox="0 0 800 540" role="img" aria-label="Elo gained by each change against the version before it" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="565" viewBox="0 0 800 565" role="img" aria-label="Elo gained by each change against the version before it" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
 <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#666666"/></marker></defs>
-<path d="M262.0 28 V534" stroke="#d0d7de" stroke-width="1"/>
+<path d="M262.0 28 V559" stroke="#d0d7de" stroke-width="1"/>
 <text x="262.0" y="20" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">0 Elo</text>
-<path d="M357.0 28 V534" stroke="#d0d7de" stroke-width="1"/>
+<path d="M357.0 28 V559" stroke="#d0d7de" stroke-width="1"/>
 <text x="357.0" y="20" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">100</text>
-<path d="M452.0 28 V534" stroke="#d0d7de" stroke-width="1"/>
+<path d="M452.0 28 V559" stroke="#d0d7de" stroke-width="1"/>
 <text x="452.0" y="20" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">200</text>
-<path d="M547.0 28 V534" stroke="#d0d7de" stroke-width="1"/>
+<path d="M547.0 28 V559" stroke="#d0d7de" stroke-width="1"/>
 <text x="547.0" y="20" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">300</text>
-<path d="M642.0 28 V534" stroke="#d0d7de" stroke-width="1"/>
+<path d="M642.0 28 V559" stroke="#d0d7de" stroke-width="1"/>
 <text x="642.0" y="20" font-size="12" fill="#666666" text-anchor="middle" font-weight="400">400</text>
 <text x="250" y="50.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Late move pruning</text>
 <path d="M262 39 h68.2 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-68.2 z" fill="#257de0"/>
@@ -90,4 +90,8 @@
 <path d="M262 514 h10.2 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-10.2 z" fill="#257de0"/>
 <path d="M270.6 521 H281.9 M270.6 517 v8 M281.9 517 v8" stroke="#191919" stroke-width="1.5" fill="none"/>
 <text x="290.9" y="525.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400">+15 +/- 6</text>
+<text x="250" y="550.5" font-size="13" fill="#191919" text-anchor="end" font-weight="400">Network trained twice as long</text>
+<path d="M262 539 h6.4 a4 4 0 0 1 4 4 v6 a4 4 0 0 1 -4 4 h-6.4 z" fill="#257de0"/>
+<path d="M266.8 546 H278.1 M266.8 542 v8 M278.1 542 v8" stroke="#191919" stroke-width="1.5" fill="none"/>
+<text x="287.1" y="550.5" font-size="12" fill="#666666" text-anchor="start" font-weight="400">+11 +/- 6</text>
 </svg>
