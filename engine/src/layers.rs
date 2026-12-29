@@ -26,10 +26,10 @@ impl Output {
         let sums = hidden_sums(inputs.as_flattened(), &self.l1_weights[b]);
         let scale = 256.0 / (QA * QA * QL1) as f32;
         let mut l2 = self.l2_bias[b];
+        let l1: [f32; L1] = core::array::from_fn(|i| screlu(sums[i] as f32 * scale + self.l1_bias[b][i]));
         for i in 0..L1 {
-            let x = screlu(sums[i] as f32 * scale + self.l1_bias[b][i]);
             for j in 0..L2 {
-                l2[j] += self.l2_weights[b][i][j] * x;
+                l2[j] += self.l2_weights[b][i][j] * l1[i];
             }
         }
         let mut lanes = [0.0; 8];

@@ -26,7 +26,7 @@ Positions are judged by a neural network that was trained only on games the engi
 
 ## How strong is it?
 
-Ratings of the Lichess bot on 28 December 2026. It runs on two cores of an Intel i5-6500T.
+Ratings of the Lichess bot on 28 December 2026. It runs on an Intel i5-6500T with four cores.
 
 <div align="center">
 
