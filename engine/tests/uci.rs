@@ -366,7 +366,8 @@ fn budget_keeps_overhead_for_movetime() {
 
 #[test]
 fn budget_normal_clock() {
-    assert_eq!(time_budget(None, Some(60_000), 1000), Some(Limits { soft: 2142 + 750, hard: 2892 * 37 / 10 }));
+    let soft = if cfg!(feature = "big-net") { 2142 } else { 1333 } + 750;
+    assert_eq!(time_budget(None, Some(60_000), 1000), Some(Limits { soft, hard: soft * 37 / 10 }));
 }
 
 #[test]

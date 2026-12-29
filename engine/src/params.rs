@@ -98,7 +98,7 @@ pub const fn history_bonus(depth: i32) -> i32 {
 
 #[inline(always)]
 pub const fn soft_limit(time: u32, inc: u32) -> u32 {
-    time / 28 + inc * 3 / 4
+    time / if cfg!(feature = "big-net") { 28 } else { 45 } + inc * 3 / 4
 }
 
 #[inline(always)]
