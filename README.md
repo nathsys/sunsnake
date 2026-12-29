@@ -58,8 +58,8 @@ The desktop and the microcontrollers run almost the same search, with a differen
 | Processor                                | Ryzen 9 7900X, one thread | Cortex-M4, 100 MHz | Cortex-M0+, 200 MHz |
 | Hash table                               | 256 MB                    | 16 KB              | 64 KB               |
 | Network                                  | 3.1 MB                    | 386 KB             | 386 KB              |
-| Positions per second                     | 3.7 million               | 12,000             | 13,000              |
-| Depth after 5 seconds, starting position | 22                        | 11                 | 11                  |
+| Positions per second                     | 3.7 million               | 12,700             | 13,200              |
+| Depth after 5 seconds, starting position | 22                        | 10                 | 10                  |
 
 </div>
 
@@ -211,7 +211,7 @@ You can watch the small network at work in the [browser version](https://nathsys
 
 The engine plays against itself and saves the positions with its own score and the result of the game. The games start from random openings or from positions in its own games on Lichess. The network learns to predict a mix of the two. A better network plays better games, and those are the training data for the next one.
 
-The desktop network was trained on 1.5 billion positions and the small one on 1.4 billion, with [bullet](https://github.com/jw1912/bullet).
+Both networks were trained on 1.5 billion positions, with [bullet](https://github.com/jw1912/bullet).
 
 ## Results
 
