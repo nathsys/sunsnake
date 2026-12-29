@@ -1,0 +1,85 @@
+name: Release
+
+# Started by hand. Builds every file and puts them in a draft release with the version from Cargo.toml.
+on: workflow_dispatch
+
+jobs:
+  desktop:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, name: sunsnake-linux-x64, cpu: x86-64-v3 }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, name: sunsnake-windows-x64.exe, cpu: x86-64-v3 }
+          - { os: macos-latest, target: aarch64-apple-darwin, name: sunsnake-macos-arm64, cpu: apple-m1 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUSTFLAGS: -C target-cpu=${{ matrix.cpu }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - run: cargo build --release -p sunsnake-desktop --target ${{ matrix.target }}
+      - run: cp target/${{ matrix.target }}/release/sunsnake${{ runner.os == 'Windows' && '.exe' || '' }} ${{ matrix.name }}
+      - name: Search a position
+        run: (echo uci; echo "position startpos"; echo "go depth 16"; sleep 20; echo quit) | ./${{ matrix.name }} | tee out.txt && grep bestmove out.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.name }}
+
+  boards:
+    strategy:
+      matrix:
+        include:
+          - { board: nucleo-f411re, target: thumbv7em-none-eabihf, file: bin }
+          - { board: pico, target: thumbv6m-none-eabi, file: uf2 }
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: boards/${{ matrix.board }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+          components: llvm-tools
+      - run: cargo build --release
+      - run: |
+          objcopy=$(find "$(rustc --print sysroot)" -name llvm-objcopy)
+          $objcopy -O binary target/${{ matrix.target }}/release/sunsnake-${{ matrix.board }} sunsnake-${{ matrix.board }}.bin
+      # The Pico wants blocks of 256 bytes with their address in flash.
+      - if: matrix.file == 'uf2'
+        shell: python
+        run: |
+          import struct
+          data = open("sunsnake-pico.bin", "rb").read()
+          blocks = [data[i:i + 256].ljust(256, b"\0") for i in range(0, len(data), 256)]
+          with open("sunsnake-pico.uf2", "wb") as f:
+              for i, block in enumerate(blocks):
+                  head = (0x0A324655, 0x9E5D5157, 0x2000, 0x10000000 + 256 * i, 256, i, len(blocks), 0xE48BFF56)
+                  f.write(struct.pack("<8I476sI", *head, block, 0x0AB16F30))
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sunsnake-${{ matrix.board }}.${{ matrix.file }}
+          path: boards/${{ matrix.board }}/sunsnake-${{ matrix.board }}.${{ matrix.file }}
+
+  draft:
+    needs: [desktop, boards]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - run: |
+          version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          gh release create "v$version" files/* --draft --target "$GITHUB_SHA" --title "Sunsnake $version"
+        env:
+          GH_TOKEN: ${{ github.token }}

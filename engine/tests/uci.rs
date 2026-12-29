@@ -22,7 +22,11 @@ fn handshake() {
     let mut game = Game::default();
     assert_eq!(
         send(&["uci"], &mut game),
-        "id name Sunsnake\nid author nathsys\noption name Hash type spin default 16 min 1 max 65536\noption name Threads type spin default 1 min 1 max 64\nuciok\n"
+        concat!(
+            "id name Sunsnake ",
+            env!("CARGO_PKG_VERSION"),
+            "\nid author nathsys\noption name Hash type spin default 16 min 1 max 65536\noption name Threads type spin default 1 min 1 max 64\nuciok\n"
+        )
     );
     assert_eq!(send(&["isready"], &mut game), "readyok\n");
 }

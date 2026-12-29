@@ -190,7 +190,8 @@ pub fn process<H: Host>(line: &str, host: &mut H, game: &mut Game) -> bool {
         "uci" => {
             return writeln!(
                 host,
-                "id name Sunsnake\nid author nathsys\noption name Hash type spin default {DEFAULT_HASH_MB} min 1 max {MAX_HASH_MB}\noption name Threads type spin default 1 min 1 max {MAX_THREADS}\nuciok"
+                "id name Sunsnake {}\nid author nathsys\noption name Hash type spin default {DEFAULT_HASH_MB} min 1 max {MAX_HASH_MB}\noption name Threads type spin default 1 min 1 max {MAX_THREADS}\nuciok",
+                env!("CARGO_PKG_VERSION")
             )
             .is_ok();
         }

@@ -329,25 +329,25 @@ dependencies = [
 
 [[package]]
 name = "sunsnake"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "sunsnake-core",
 ]
 
 [[package]]
 name = "sunsnake-core"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "sunsnake-embedded"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "sunsnake",
 ]
 
 [[package]]
 name = "sunsnake-nucleo-f411re"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",
