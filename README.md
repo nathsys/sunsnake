@@ -10,6 +10,7 @@
 [![Checks](https://img.shields.io/github/actions/workflow/status/nathsys/sunsnake/ci.yml?branch=main&style=for-the-badge&label=checks)](https://github.com/nathsys/sunsnake/actions)
 
 [![Play the Pico on lichess](https://img.shields.io/badge/Play_the_Pico-on_lichess-c51a4a?style=for-the-badge&logo=raspberrypi&logoColor=white)](https://lichess.org/@/sunsnake-pico)
+[![Blitz rating of the Pico](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Flichess.org%2Fapi%2Fuser%2Fsunsnake-pico&query=%24.perfs.blitz.rating&style=for-the-badge&label=Pico%20blitz%20rating&color=c51a4a)](https://lichess.org/@/sunsnake-pico/perf/blitz)
 
 [Strength](#how-strong-is-it) | [On a microcontroller](#on-a-microcontroller) | [Add your own board](#using-another-microcontroller) | [How it works](#how-it-works) | [Results](#results) | [Download](#download) | [Building](#building) | [Features](#features)
 
