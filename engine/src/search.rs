@@ -157,6 +157,8 @@ pub struct Search<'a, 'b, H: Host> {
     root_window: i32,
     /// Nodes spent on the best root move.
     best_nodes: u64,
+    /// Bonus per player for having pieces on the board.
+    style: [i32; 2],
     cache: RefreshCache,
 }
 
@@ -197,6 +199,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             root_depth: 0,
             root_window: 1,
             best_nodes: 0,
+            style: [0; 2],
             #[cfg(feature = "nnue")]
             cache: RefreshCache::new(&NET),
             #[cfg(not(feature = "nnue"))]
@@ -213,6 +216,13 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
     /// Stops deepening after this many nodes, and aborts at a multiple of it.
     pub fn with_node_limit(mut self, nodes: u64) -> Self {
         self.node_limit = nodes;
+        self
+    }
+
+    /// Makes the player keep pieces, or trade them if the bonus is negative.
+    pub fn with_style(mut self, player: usize, bonus: i32) -> Self {
+        self.style[player] = bonus;
+        self.style[player ^ 1] = -bonus;
         self
     }
 
@@ -321,7 +331,9 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
     /// Static eval for the side to move, smaller as pieces come off and the fifty-move rule gets closer, and corrected by earlier searches.
     fn eval(&mut self, pos: &Position, accs: &Accs) -> i32 {
         let eval = self.full_eval(pos, accs) * (FIFTY_SCALE - pos.halfmove as i32) / FIFTY_SCALE;
-        eval * (100 + pos.occ.count_ones() as i32) / 132 + self.learned.correction.get(pos)
+        let pieces = (pos.occ & !pos.pieces[PAWN]).count_ones() as i32;
+        let style = self.style[pos.player as usize] * pieces / 16;
+        eval * (100 + pos.occ.count_ones() as i32) / 132 + self.learned.correction.get(pos) + style
     }
 
     /// Remembers how far the eval was off, unless the score is a mate.

@@ -25,7 +25,7 @@ fn handshake() {
         concat!(
             "id name Sunsnake ",
             env!("CARGO_PKG_VERSION"),
-            "\nid author nathsys\noption name Hash type spin default 16 min 1 max 65536\noption name Threads type spin default 1 min 1 max 64\nuciok\n"
+            "\nid author nathsys\noption name Hash type spin default 16 min 1 max 65536\noption name Threads type spin default 1 min 1 max 64\noption name UCI_Opponent type string default <empty>\nuciok\n"
         )
     );
     assert_eq!(send(&["isready"], &mut game), "readyok\n");
@@ -306,6 +306,19 @@ fn setoption_same_hash_keeps_table() {
     assert!(!run(&mut host, &[], &mut options));
     assert_eq!(options.hash_mb, 16);
     assert!(host.out.ends_with("readyok\n"));
+}
+
+/// Trades pieces only against stronger opponents.
+#[test]
+fn opponent_rating_sets_the_style() {
+    let style = |line| {
+        let mut options = Options::default();
+        run(&mut Mock::with_input(&[line]), &[], &mut options);
+        options.style
+    };
+    assert!(style("setoption name UCI_Opponent value BOT 3200 computer Strong Bot") < 0);
+    assert_eq!(style("setoption name UCI_Opponent value none 1200 human Weak"), 0);
+    assert_eq!(style("setoption name UCI_Opponent value none none human Unknown"), 0);
 }
 
 /// Threads is kept without reallocating the table, clamped to the supported range.

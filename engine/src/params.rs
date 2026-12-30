@@ -96,6 +96,14 @@ pub const fn history_bonus(depth: i32) -> i32 {
     if b < 2009 { b } else { 2009 }
 }
 
+/// Our own blitz rating on Lichess.
+const RATING: i32 = if cfg!(feature = "big-net") { 2780 } else { 2230 };
+
+/// Trades pieces against an opponent with a higher rating on Lichess.
+pub fn style(rating: i32) -> i32 {
+    if rating >= RATING + 100 { -60 } else { 0 }
+}
+
 #[inline(always)]
 pub const fn soft_limit(time: u32, inc: u32) -> u32 {
     time / if cfg!(feature = "big-net") { 28 } else { 45 } + inc * 3 / 4

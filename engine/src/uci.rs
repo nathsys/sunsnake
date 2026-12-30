@@ -1,5 +1,5 @@
 use crate::learned::Learned;
-use crate::params::{hard_limit, soft_limit};
+use crate::params::{hard_limit, soft_limit, style};
 use crate::search::{Limits, Search};
 use crate::tt::{Slot, Tt};
 use crate::{Host, history::History};
@@ -17,11 +17,13 @@ pub const MAX_THREADS: usize = 64;
 pub struct Options {
     pub hash_mb: usize,
     pub threads: usize,
+    /// Bonus for keeping our pieces, negative to trade them.
+    pub style: i32,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { hash_mb: DEFAULT_HASH_MB, threads: 1 }
+        Self { hash_mb: DEFAULT_HASH_MB, threads: 1, style: 0 }
     }
 }
 
@@ -142,13 +144,17 @@ fn go<H: Host>(host: &mut H, game: &mut Game, args: &str) -> (Option<Move>, bool
     let (pos, tt, stop) = (game.pos, &game.tt, AtomicBool::new(false));
     let history = game.history.clone();
     // Helpers search the same position until the main search ends, sharing what they find through the table.
+    let style = game.options.style;
     let helper = |_: usize| {
         let (mut history, mut learned) = (history.clone(), Learned::new());
-        Search::new(&mut Quiet, &mut history, &mut learned, tt, None).with_shared_stop(&stop).search(&pos, None);
+        Search::new(&mut Quiet, &mut history, &mut learned, tt, None)
+            .with_shared_stop(&stop)
+            .with_style(me, style)
+            .search(&pos, None);
     };
     let mut result = (None, false);
     host.parallel(game.options.threads, &helper, &mut |host| {
-        let mut search = Search::new(host, &mut game.history, &mut game.learned, tt, budget);
+        let mut search = Search::new(host, &mut game.history, &mut game.learned, tt, budget).with_style(me, style);
         if ponder {
             search.ponder();
         }
@@ -170,6 +176,12 @@ fn ponder_move(pos: &Position, m: Move, tt: &Tt) -> Option<Move> {
 /// Applies a setoption command of the form name <id> value <x>.
 fn set_option(args: &str, game: &mut Game) {
     let Some((name, value)) = args.strip_prefix("name ").and_then(|a| a.split_once(" value ")) else { return };
+    // The value is the title, rating, type and name of the opponent.
+    if name.trim().eq_ignore_ascii_case("uci_opponent") {
+        let rating = value.split_ascii_whitespace().nth(1).and_then(|r| r.parse().ok());
+        game.options.style = rating.map_or(0, style);
+        return;
+    }
     let Ok(value) = value.trim().parse::<usize>() else { return };
     if name.trim().eq_ignore_ascii_case("hash") {
         let mb = value.clamp(1, MAX_HASH_MB);
@@ -190,7 +202,7 @@ pub fn process<H: Host>(line: &str, host: &mut H, game: &mut Game) -> bool {
         "uci" => {
             return writeln!(
                 host,
-                "id name Sunsnake {}\nid author nathsys\noption name Hash type spin default {DEFAULT_HASH_MB} min 1 max {MAX_HASH_MB}\noption name Threads type spin default 1 min 1 max {MAX_THREADS}\nuciok",
+                "id name Sunsnake {}\nid author nathsys\noption name Hash type spin default {DEFAULT_HASH_MB} min 1 max {MAX_HASH_MB}\noption name Threads type spin default 1 min 1 max {MAX_THREADS}\noption name UCI_Opponent type string default <empty>\nuciok",
                 env!("CARGO_PKG_VERSION")
             )
             .is_ok();
