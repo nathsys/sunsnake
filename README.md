@@ -60,7 +60,7 @@ The desktop and the microcontrollers run almost the same search, with a differen
 | Processor                                | Ryzen 9 7900X, one thread | Cortex-M4, 100 MHz | Cortex-M0+, 200 MHz |
 | Hash table                               | 256 MB                    | 16 KB              | 64 KB               |
 | Network                                  | 3.1 MB                    | 386 KB             | 386 KB              |
-| Positions per second                     | 3.7 million               | 12,700             | 13,200              |
+| Positions per second                     | 3.0 million               | 9,900              | 10,500              |
 | Depth after 5 seconds, starting position | 22                        | 10                 | 10                  |
 
 </div>
@@ -85,7 +85,7 @@ The board also played 20 games at 3+2 against Stockfish limited to 2600 Elo. It 
 
 The Pico has a simpler processor, but twice as much RAM. Its rating is also about 2900 on Stockfish's scale. This comes from 379 games played in the same way, against Stockfish limited to 2800 and 3000 Elo.
 
-The flash is what makes it slow. The first version looked at only 630 positions per second, because the processor was waiting for code and weights most of the time. Four changes made it 20 times faster:
+The flash is what makes it slow. The first version looked at only 500 positions per second, because the processor was waiting for code and weights most of the time. Four changes made it 20 times faster:
 
 - The flash is read over four wires instead of one.
 - The code that runs for every position is copied to RAM at the start.

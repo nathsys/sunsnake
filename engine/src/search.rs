@@ -343,7 +343,6 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
 
     /// Evaluate the best few captures until none are left.
     fn quiesce(&mut self, pos: &Position, accs: &Accs, mut alpha: i32, beta: i32) -> i32 {
-        self.nodes += 1;
         if self.stopped || (self.nodes % H::CHECK_INTERVAL == 0 && self.check_stop()) {
             return 0;
         }
@@ -361,6 +360,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             make_move_dyn(&mut child, cap);
             self.tt.prefetch(child.hash);
             let next = child_accs(pos, cap, accs);
+            self.nodes += 1;
             let score = -self.quiesce(&child, &next, -beta, -alpha);
             if score >= beta {
                 return score;

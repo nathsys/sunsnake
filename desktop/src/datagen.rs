@@ -11,7 +11,7 @@ use sunsnake::search::{MATE, Search};
 use sunsnake::tt::{Slot, Tt};
 use sunsnake_core::*;
 
-const NODES: u64 = 5000;
+const NODES: u64 = 4000;
 const RANDOM_PLIES: usize = 8;
 const MAX_PLIES: usize = 400;
 const WIN_SCORE: i32 = 2500;
