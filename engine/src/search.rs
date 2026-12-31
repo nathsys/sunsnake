@@ -336,6 +336,17 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         eval * (100 + pos.occ.count_ones() as i32) / 132 + self.learned.correction.get(pos) + style
     }
 
+    /// The stored score of a position when its bound says it is closer to the truth than the eval.
+    fn refine(&self, hash: Hash, eval: i32) -> i32 {
+        match self.tt.probe(hash).map(|e| (e.score as i32, e.bound)) {
+            Some((score, _)) if score.abs() >= MATE - MAX_PLY => eval,
+            Some((score, EXACT)) => score,
+            Some((score, LOWER)) => eval.max(score),
+            Some((score, _)) => eval.min(score),
+            None => eval,
+        }
+    }
+
     /// Remembers how far the eval was off, unless the score is a mate.
     fn learn_correction(&mut self, pos: &Position, ply: usize, score: i32, depth: i32) {
         if score.abs() < MATE - MAX_PLY {
@@ -358,7 +369,8 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         if self.stopped || (self.nodes % H::CHECK_INTERVAL == 0 && self.check_stop()) {
             return 0;
         }
-        let stand_pat = self.eval(pos, accs);
+        let eval = self.eval(pos, accs);
+        let stand_pat = self.refine(pos.hash, eval);
         if stand_pat >= beta || self.host.stack_low() {
             return stand_pat;
         } else if stand_pat > alpha {
