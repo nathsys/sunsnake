@@ -8,6 +8,12 @@ description = "Sunsnake chess engine on a Raspberry Pi Pico."
 license = "MIT"
 publish = false
 
+[[bin]]
+name = "sunsnake-pico"
+path = "src/main.rs"
+test = false
+bench = false
+
 [dependencies]
 cortex-m = "0.7"
 cortex-m-rt = "0.7"

@@ -8,6 +8,12 @@ description = "Sunsnake chess engine on a Teensy 4.0."
 license = "MIT"
 publish = false
 
+[[bin]]
+name = "sunsnake-teensy40"
+path = "src/main.rs"
+test = false
+bench = false
+
 [dependencies]
 cortex-m = "0.7"
 cortex-m-rt = "0.7"

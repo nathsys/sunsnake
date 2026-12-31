@@ -8,6 +8,12 @@ description = "Example board for the Sunsnake chess engine: NUCLEO-F411RE, with 
 license = "MIT"
 publish = false
 
+[[bin]]
+name = "sunsnake-nucleo-f411re"
+path = "src/main.rs"
+test = false
+bench = false
+
 [dependencies]
 cortex-m = { version = "0.7", features = ["critical-section-single-core"] }
 cortex-m-rt = "0.7"
