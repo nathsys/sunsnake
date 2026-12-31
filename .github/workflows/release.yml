@@ -37,6 +37,7 @@ jobs:
         include:
           - { board: nucleo-f411re, target: thumbv7em-none-eabihf, file: bin }
           - { board: pico, target: thumbv6m-none-eabi, file: uf2 }
+          - { board: teensy40, target: thumbv7em-none-eabihf, file: hex }
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -51,6 +52,7 @@ jobs:
       - run: |
           objcopy=$(find "$(rustc --print sysroot)" -name llvm-objcopy)
           $objcopy -O binary target/${{ matrix.target }}/release/sunsnake-${{ matrix.board }} sunsnake-${{ matrix.board }}.bin
+          $objcopy -O ihex target/${{ matrix.target }}/release/sunsnake-${{ matrix.board }} sunsnake-${{ matrix.board }}.hex
       # The Pico wants blocks of 256 bytes with their address in flash.
       - if: matrix.file == 'uf2'
         shell: python

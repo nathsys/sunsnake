@@ -4,9 +4,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Updates the ratings on the badges.
+  schedule:
+    - cron: "17 * * * *"
 
 jobs:
   test:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -22,6 +26,7 @@ jobs:
       - run: cargo test --release ${{ matrix.build }}
 
   board:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -31,6 +36,8 @@ jobs:
             target: thumbv7em-none-eabihf
           - board: pico
             target: thumbv6m-none-eabi
+          - board: teensy40
+            target: thumbv7em-none-eabihf
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -63,12 +70,17 @@ jobs:
           mkdir target/site
           cp -r index.html style.css preview.jpg *.js pieces target/site
           cp target/wasm32-unknown-unknown/release/sunsnake_web.wasm target/site/sunsnake.wasm
+      # Asks for all ratings at once, and keeps the old ones when Lichess doesn't answer.
+      - run: |
+          curl -sSf -d sunsnake-engine,sunsnake-pico,sunsnake-teensy https://lichess.org/api/users -o users.json &&
+            jq 'map({(.id | ltrimstr("sunsnake-")): (.perfs.blitz | if .prov then "new" else .rating end)}) | add' users.json > target/site/ratings.json ||
+            curl -sSf https://nathsys.dev/sunsnake/ratings.json -o target/site/ratings.json
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web/target/site
 
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !failure() && !cancelled()
     needs: [test, board, web]
     runs-on: ubuntu-latest
     permissions:

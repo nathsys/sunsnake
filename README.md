@@ -1,16 +1,22 @@
 <div align="center">
 
-# Sunsnake
+# Sunsnake: a chess engine for microcontrollers and PC
 
-**A chess engine in Rust for desktops and microcontrollers, trained entirely on its own games**
+**Written in Rust, with a neural network that was trained entirely on its own games**
+
+This repository has the engine and the firmware for a collection of microcontrollers:<br>
+the [Raspberry Pi Pico](boards/pico), the [Teensy 4.0](boards/teensy40) and the [NUCLEO-F411RE](boards/nucleo-f411re), with [a guide](#using-another-microcontroller) for adding your own
 
 [![Play in your browser](https://img.shields.io/badge/Play_in-your_browser-257de0?style=for-the-badge)](https://nathsys.dev/sunsnake/)
 [![Play on lichess](https://img.shields.io/badge/Play_on-lichess-000000?style=for-the-badge&logo=lichess&logoColor=white)](https://lichess.org/@/sunsnake-engine)
-[![Blitz rating](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Flichess.org%2Fapi%2Fuser%2Fsunsnake-engine&query=%24.perfs.blitz.rating&style=for-the-badge&label=blitz%20rating&color=257de0)](https://lichess.org/@/sunsnake-engine/perf/blitz)
-[![Checks](https://img.shields.io/github/actions/workflow/status/nathsys/sunsnake/ci.yml?branch=main&style=for-the-badge&label=checks)](https://github.com/nathsys/sunsnake/actions)
+[![Blitz rating](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fnathsys.dev%2Fsunsnake%2Fratings.json&query=%24.engine&style=for-the-badge&label=blitz%20rating&color=257de0)](https://lichess.org/@/sunsnake-engine/perf/blitz)
+[![Checks](https://img.shields.io/github/actions/workflow/status/nathsys/sunsnake/ci.yml?branch=main&event=push&style=for-the-badge&label=checks)](https://github.com/nathsys/sunsnake/actions)
 
 [![Play the Pico on lichess](https://img.shields.io/badge/Play_the_Pico-on_lichess-c51a4a?style=for-the-badge&logo=raspberrypi&logoColor=white)](https://lichess.org/@/sunsnake-pico)
-[![Blitz rating of the Pico](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Flichess.org%2Fapi%2Fuser%2Fsunsnake-pico&query=%24.perfs.blitz.rating&style=for-the-badge&label=Pico%20blitz%20rating&color=c51a4a)](https://lichess.org/@/sunsnake-pico/perf/blitz)
+[![Blitz rating of the Pico](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fnathsys.dev%2Fsunsnake%2Fratings.json&query=%24.pico&style=for-the-badge&label=Pico%20blitz%20rating&color=c51a4a)](https://lichess.org/@/sunsnake-pico/perf/blitz)
+
+[![Play the Teensy on lichess](https://img.shields.io/badge/Play_the_Teensy-on_lichess-2e8b57?style=for-the-badge)](https://lichess.org/@/sunsnake-teensy)
+[![Blitz rating of the Teensy](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fnathsys.dev%2Fsunsnake%2Fratings.json&query=%24.teensy&style=for-the-badge&label=Teensy%20blitz%20rating&color=2e8b57)](https://lichess.org/@/sunsnake-teensy/perf/blitz)
 
 [Strength](#how-strong-is-it) | [On a microcontroller](#on-a-microcontroller) | [Add your own board](#using-another-microcontroller) | [How it works](#how-it-works) | [Results](#results) | [Download](#download) | [Building](#building) | [Features](#features)
 
@@ -23,9 +29,9 @@
 
 Sunsnake judges positions with a neural network that was trained only on its own data: games the engine played against itself, with its own scores.
 
-On a PC Sunsnake works in any chess program that supports UCI. You can also [play against it in your browser](https://nathsys.dev/sunsnake/) or challenge it on Lichess, with the buttons at the top. A Raspberry Pi Pico plays there too, from its own account.
+On a PC Sunsnake works in any chess program that supports UCI. You can also [play against it in your browser](https://nathsys.dev/sunsnake/) or challenge it on Lichess, with the buttons at the top. A Raspberry Pi Pico and a Teensy 4.0 play there too, from their own accounts.
 
-For embedded devices it is a framework that you can build your own chess computer on. The search, the network, the UCI commands and the time control are all there and don't depend on a chip. You only write the code for the clock, the serial port and a timer. There are complete examples for the [NUCLEO-F411RE](boards/nucleo-f411re) and the [Raspberry Pi Pico](boards/pico), and [a guide](#using-another-microcontroller) for adding your own board.
+For embedded devices it is a framework that you can build your own chess computer on. The search, the network, the UCI commands and the time control are all there and don't depend on a chip. You only write the code for the clock, the serial port and a timer. The firmware for each board is a small project in [`boards`](boards), which you can use as an example for your own.
 
 The engine doesn't use the standard library, never allocates memory and has no dependencies.
 
@@ -56,22 +62,23 @@ The desktop and the microcontrollers run almost the same search, with a differen
 
 <div align="center">
 
-|                                          | Desktop                   | NUCLEO-F411RE      | Raspberry Pi Pico   |
-| ---------------------------------------- | ------------------------- | ------------------ | ------------------- |
-| Processor                                | Ryzen 9 7900X, one thread | Cortex-M4, 100 MHz | Cortex-M0+, 200 MHz |
-| Hash table                               | 256 MB                    | 16 KB              | 64 KB               |
-| Network                                  | 3.1 MB                    | 386 KB             | 386 KB              |
-| Positions per second                     | 3.0 million               | 9,900              | 10,500              |
-| Depth after 5 seconds, starting position | 22                        | 10                 | 10                  |
+|                                          | Desktop                   | NUCLEO-F411RE      | Raspberry Pi Pico   | Teensy 4.0         |
+| ---------------------------------------- | ------------------------- | ------------------ | ------------------- | ------------------ |
+| Processor                                | Ryzen 9 7900X, one thread | Cortex-M4, 100 MHz | Cortex-M0+, 200 MHz | Cortex-M7, 600 MHz |
+| Hash table                               | 256 MB                    | 16 KB              | 64 KB               | 128 KB             |
+| Network                                  | 3.1 MB                    | 386 KB             | 386 KB              | 386 KB             |
+| Positions per second                     | 3.0 million               | 9,900              | 10,500              | 124,000            |
+| Depth after 5 seconds, starting position | 22                        | 10                 | 10                  | 14                 |
 
 </div>
 
 ## On a microcontroller
 
 <p align="center">
-  <img alt="The Nucleo on a wooden chess board" src="docs/nucleo.jpg" width="380">
-  <img alt="A Raspberry Pi Pico next to a pen, in front of a screen with the output of its search" src="docs/pico.jpg" width="380"><br>
-  <em>The NUCLEO-F411RE and the Raspberry Pi Pico</em>
+  <img alt="The Nucleo on a wooden chess board" src="docs/nucleo.jpg" width="270">
+  <img alt="A Raspberry Pi Pico next to a pen, in front of a screen with the output of its search" src="docs/pico.jpg" width="270">
+  <img alt="A Teensy 4.0 between a twenty-sided die and a wooden knight, with its light on" src="docs/teensy.jpg" width="270"><br>
+  <em>The NUCLEO-F411RE, the Raspberry Pi Pico and the Teensy 4.0</em>
 </p>
 
 The example board is the NUCLEO-F411RE from ST. It has 512 KB of flash, and the engine fills 479 KB of it. Most of that is the network. The hash table gets 16 KB of RAM, and most of the rest is stack for the search.
@@ -93,6 +100,12 @@ The flash is what makes it slow. The first version looked at only 500 positions 
 - The 128 rows of weights that were used last stay in RAM. A search moves the same pieces between the same squares all the time, so about nine out of ten rows are already there. The others are read from flash in one transfer.
 - The processor runs at 200 MHz instead of 125.
 
+### Teensy 4.0
+
+The Teensy is by far the fastest of the three. Its Cortex-M7 runs at 600 MHz, and the code, the hash table and the stack all fit in its fastest RAM. Its rating is about 3100 on Stockfish's scale, from 300 games played in the same way, against Stockfish limited to 3000 and 3190 Elo.
+
+The network is in a slower part of the RAM. A second table there remembers the scores of 8,192 positions, so the network doesn't have to look at those again.
+
 ### Assembly
 
 After every move, the engine adds one row of 256 weights to its values and subtracts one or two others. The Cortex-M4 can add two 16-bit numbers in one instruction, but the compiler doesn't use that by itself. So these loops are written in assembly. This is the part that adds eight weights:
@@ -108,11 +121,13 @@ sadd16 r7, r7, r11
 
 This made the engine 1.9 times faster. The code is in [`engine/src/dsp.rs`](engine/src/dsp.rs) and depends only on the type of processor, not on the chip. Any board with a Cortex-M4 or M7 can turn it on with the `dsp` feature, and other boards use the same loops in Rust.
 
-The Cortex-M0+ in the Pico doesn't have that instruction. There, two weights are stored as one 32-bit number in such a way that a normal addition adds both. That code is in [`engine/src/m0.rs`](engine/src/m0.rs).
+The Cortex-M7 in the Teensy can also run two instructions at the same time, but not every pair. It can load a value during a multiplication, for example, but it can't do two multiplications at once. The assembly is written in an order that has as many good pairs as possible, which more than halved the time it takes to add up the output of the network. Together with the table of scores, this made the Teensy 1.4 times faster.
+
+The Cortex-M0+ in the Pico doesn't have the instruction for two additions. There, two weights are stored as one 32-bit number in such a way that a normal addition adds both. That code is in [`engine/src/m0.rs`](engine/src/m0.rs).
 
 ## Using another microcontroller
 
-The [embedded](embedded) crate has everything that is the same on every chip. The code for the Nucleo is 68 lines, and yours will look a lot like it. The Pico needs 161, because it also does the USB connection and the copying to RAM. The engine compiles for the Cortex-M3 too, but it hasn't run on one yet.
+The [embedded](embedded) crate has everything that is the same on every chip. The code for the Nucleo is 68 lines, and yours will look a lot like it. The Pico needs 167 and the Teensy 151, because they also do the USB connection. The engine compiles for the Cortex-M3 too, but it hasn't run on one yet.
 
 This is roughly what a chip needs:
 
@@ -153,13 +168,14 @@ fn SysTick() {
 #[entry]
 fn main() -> ! {
     let serial = setup();
-    run(Board { serial, table: &TABLE, stack_end: heap_start() as usize, sleep: cortex_m::asm::wfi })
+    run(Board { serial, table: &TABLE, evals: &[], stack_end: heap_start() as usize, sleep: cortex_m::asm::wfi })
 }
 ```
 
 - `receive` takes every byte that comes in over the serial port.
 - `tick` has to be called every millisecond. The engine uses it as its clock.
 - `run` plays until the power goes off. It writes its answers to `serial`, which can be anything that implements `core::fmt::Write`.
+- `evals` is an optional second table that remembers the scores of the network. It only helps when you have RAM to spare.
 - `stack_end` is the lowest address the stack may reach, and `sleep` waits for the next interrupt.
 
 `cargo run --release` in the new folder puts it on the board. Send `uci` over the serial port, and it should answer with `uciok`.
@@ -243,9 +259,10 @@ The [latest release](https://github.com/nathsys/sunsnake/releases/latest) has re
 
 - **Windows, Linux and macOS:** add the file as a UCI engine in your chess program. On Linux and macOS, make it executable first with `chmod +x`. Windows and Linux need a processor with AVX2, which most have had since about 2015. The macOS file is for Apple chips.
 - **Raspberry Pi Pico:** hold the BOOTSEL button while you connect the board, and copy the `.uf2` file to the drive that appears.
+- **Teensy 4.0:** open the `.hex` file in the [Teensy Loader](https://www.pjrc.com/teensy/loader.html) and press the button on the board.
 - **NUCLEO-F411RE:** copy the `.bin` file to the drive of the board.
 
-Both boards then speak UCI over their serial port.
+The boards then speak UCI over their serial port.
 
 ## Building
 
@@ -257,7 +274,7 @@ cargo build --release --no-default-features   # evaluation without a network
 
 The desktop engine ends up in `target/release/sunsnake` and works in any chess program that supports UCI. It has two options, `Hash` in MB and `Threads`.
 
-To run it on a board, connect it and use `cargo run --release` in its folder. The Nucleo needs [probe-rs](https://probe.rs) for this and the Pico needs [picotool](https://github.com/raspberrypi/picotool). Hold the BOOTSEL button while you connect the Pico for the first time.
+To run it on a board, connect it and use `cargo run --release` in its folder. The Nucleo needs [probe-rs](https://probe.rs) for this, the Pico needs [picotool](https://github.com/raspberrypi/picotool) and the Teensy needs [TyTools](https://github.com/Koromix/tytools). Hold the BOOTSEL button while you connect the Pico for the first time.
 
 The [browser version](https://nathsys.dev/sunsnake/) is the same engine as WebAssembly, with the network for microcontrollers. To run it yourself you need the Rust target `wasm32-unknown-unknown` and any web server:
 
@@ -292,7 +309,7 @@ Search:
 
 - Negamax alpha-beta with iterative deepening, principal variation search and aspiration windows
 - Quiescence search over the best three captures
-- Transposition table with depth-preferred replacement, also used for static evals on the desktop
+- Transposition table with depth-preferred replacement, also used for static evals on the desktop and the Teensy
 - Null-move pruning, reverse futility pruning and razoring
 - Late move, futility and SEE pruning, stricter when the eval is not improving
 - Late move reductions, adjusted by history, checks and expected node type
