@@ -57,12 +57,15 @@ pub struct Network {
     output: Output,
 }
 
+/// Sets of output weights chosen by the number of pieces.
+pub(crate) const OUTPUTS: usize = 8;
+
 /// Single output layer of the small network.
 #[cfg(not(feature = "big-net"))]
 #[repr(C)]
 struct Output {
-    weights: [Accumulator; 2],
-    bias: i16,
+    weights: [[Accumulator; 2]; OUTPUTS],
+    bias: [i16; OUTPUTS],
 }
 
 /// Returns the input index of a piece as seen by one side.
@@ -195,10 +198,11 @@ pub fn evaluate(net: &Network, us: &Accumulator, them: &Accumulator, pieces: u32
 
 #[cfg(not(feature = "big-net"))]
 impl Output {
-    fn evaluate(&self, us: &Accumulator, them: &Accumulator, _: u32) -> i32 {
-        let mut sum = dot(us, &self.weights[0]) + dot(them, &self.weights[1]);
+    fn evaluate(&self, us: &Accumulator, them: &Accumulator, pieces: u32) -> i32 {
+        let b = (pieces as usize - 2) / 4;
+        let mut sum = dot(us, &self.weights[b][0]) + dot(them, &self.weights[b][1]);
         sum /= QA;
-        sum += self.bias as i32;
+        sum += self.bias[b] as i32;
         sum *= SCALE;
         sum /= QA * QB;
         sum

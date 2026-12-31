@@ -66,8 +66,8 @@ The desktop and the microcontrollers run almost the same search, with a differen
 | ---------------------------------------- | ------------------------- | ------------------ | ------------------- | ------------------ |
 | Processor                                | Ryzen 9 7900X, one thread | Cortex-M4, 100 MHz | Cortex-M0+, 200 MHz | Cortex-M7, 600 MHz |
 | Hash table                               | 256 MB                    | 16 KB              | 64 KB               | 128 KB             |
-| Network                                  | 3.1 MB                    | 386 KB             | 386 KB              | 386 KB             |
-| Positions per second                     | 3.0 million               | 9,900              | 10,500              | 124,000            |
+| Network                                  | 3.1 MB                    | 393 KB             | 393 KB              | 393 KB             |
+| Positions per second                     | 3.0 million               | 9,900              | 10,500              | 119,000            |
 | Depth after 5 seconds, starting position | 22                        | 10                 | 10                  | 14                 |
 
 </div>
@@ -81,7 +81,7 @@ The desktop and the microcontrollers run almost the same search, with a differen
   <em>The NUCLEO-F411RE, the Raspberry Pi Pico and the Teensy 4.0</em>
 </p>
 
-The example board is the NUCLEO-F411RE from ST. It has 512 KB of flash, and the engine fills 479 KB of it. Most of that is the network. The hash table gets 16 KB of RAM, and most of the rest is stack for the search.
+The example board is the NUCLEO-F411RE from ST. It has 512 KB of flash, and the engine fills 487 KB of it. Most of that is the network. The hash table gets 16 KB of RAM, and most of the rest is stack for the search.
 
 It speaks UCI over the USB cable, so a chess program on the PC can use the board like any other engine.
 
@@ -135,7 +135,7 @@ This is roughly what a chip needs:
 
 |                                 | With the network | Without it |
 | ------------------------------- | ---------------- | ---------- |
-| Flash                           | 476 KB           | 97 KB      |
+| Flash                           | 487 KB           | 97 KB      |
 | RAM, with a hash table of 16 KB | 96 KB            | 64 KB      |
 
 </div>
@@ -215,7 +215,7 @@ Nearly all of the weights are in step 3, and calculating it again for every posi
 
 A few things are not in the picture. Step 3 has four sets of weights, and the position of your own king decides which one is used, because a knight on f5 means something different when the king is still at home than when it is in the middle of the board. Step 4 has eight sets, from endgames with a few pieces to full boards. Before step 4 the 512 values are also multiplied in pairs. Most of the results are zero, and the engine skips those.
 
-The network for microcontrollers is simpler. It has 256 values per side, one set of weights and goes straight from there to the score.
+The network for microcontrollers is simpler. It has 256 values per side and one set of weights in step 3, and goes straight from there to the score with one of eight sets. Both networks mirror the board when your own king is on the right half, so they only have to learn every pattern once.
 
 ### Training
 
@@ -330,7 +330,7 @@ Move ordering:
 Evaluation:
 
 - Desktop network: (768x4 -> 512)x2 -> (16 -> 32 -> 1)x8, with mirrored king buckets
-- Microcontroller network: (768 -> 256)x2 -> 1
+- Microcontroller network: (768 -> 256)x2 -> 1x8, with mirrored inputs
 - Correction by the minor pieces on the board, learned during the game, on the desktop
 - Optional evaluation without a network: PeSTO piece-square tables with tuned terms for pawns, mobility, rooks and king safety
 

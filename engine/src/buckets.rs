@@ -1,13 +1,9 @@
-#[cfg(feature = "big-net")]
 use crate::nnue::feature;
 use crate::nnue::{Accumulator, Network};
 use sunsnake_core::*;
 
 /// Sets of input weights chosen by the king square, only for the desktop network.
-#[cfg(feature = "big-net")]
-pub const BUCKETS: usize = 4;
-#[cfg(not(feature = "big-net"))]
-pub const BUCKETS: usize = 1;
+pub const BUCKETS: usize = if cfg!(feature = "big-net") { 4 } else { 1 };
 
 /// King bucket by square on the a-d files, from the side's own back rank.
 #[cfg(feature = "big-net")]
@@ -23,8 +19,10 @@ const LAYOUT: [usize; 32] = [
     3, 3, 3, 3,
 ];
 
+#[cfg(not(feature = "big-net"))]
+const LAYOUT: [usize; 32] = [0; 32];
+
 /// Returns the first input of a side's king bucket and the mask that mirrors files for a king on e-h.
-#[cfg(feature = "big-net")]
 #[inline(always)]
 pub fn king_key(pos: &Position, perspective: usize) -> (usize, usize) {
     let king = (pos.pieces[KING] & pos.color[perspective]).trailing_zeros() as usize;
@@ -35,14 +33,7 @@ pub fn king_key(pos: &Position, perspective: usize) -> (usize, usize) {
     (768 * LAYOUT[4 * rank + file], mirror)
 }
 
-#[cfg(not(feature = "big-net"))]
-#[inline(always)]
-pub fn king_key(_: &Position, _: usize) -> (usize, usize) {
-    (0, 0)
-}
-
 /// An accumulator and the pieces it was computed from.
-#[cfg(feature = "big-net")]
 #[derive(Clone, Copy)]
 struct Cached {
     acc: Accumulator,
@@ -50,12 +41,10 @@ struct Cached {
 }
 
 /// Last accumulator for each side, mirror and king bucket.
-#[cfg(feature = "big-net")]
 pub struct RefreshCache {
     entries: [[[Cached; BUCKETS]; 2]; 2],
 }
 
-#[cfg(feature = "big-net")]
 impl RefreshCache {
     pub fn new(net: &Network) -> Self {
         Self { entries: [[[Cached { acc: Accumulator::new(net), pieces: [[0; 6]; 2] }; BUCKETS]; 2]; 2] }
@@ -78,20 +67,5 @@ impl RefreshCache {
             }
         }
         *acc
-    }
-}
-
-/// Empty stand-in for networks without king buckets, which never refresh.
-#[cfg(not(feature = "big-net"))]
-pub struct RefreshCache;
-
-#[cfg(not(feature = "big-net"))]
-impl RefreshCache {
-    pub fn new(_: &Network) -> Self {
-        Self
-    }
-
-    pub fn refresh(&mut self, net: &Network, pos: &Position, perspective: usize) -> Accumulator {
-        Accumulator::refresh(net, pos, perspective)
     }
 }

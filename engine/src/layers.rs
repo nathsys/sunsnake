@@ -1,9 +1,7 @@
-use crate::nnue::{Accumulator, HIDDEN, QA, SCALE};
+use crate::nnue::{Accumulator, HIDDEN, OUTPUTS, QA, SCALE};
 
 const L1: usize = 16;
 const L2: usize = 32;
-/// Sets of output layers chosen by the number of pieces.
-const OUTPUTS: usize = 8;
 const QL1: i32 = 1024;
 
 /// Output layers of the desktop network: pairwise products, then 16 and 32 neurons.
