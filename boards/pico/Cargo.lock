@@ -881,25 +881,25 @@ dependencies = [
 
 [[package]]
 name = "sunsnake"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "sunsnake-core",
 ]
 
 [[package]]
 name = "sunsnake-core"
-version = "1.0.0"
+version = "1.1.0"
 
 [[package]]
 name = "sunsnake-embedded"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "sunsnake",
 ]
 
 [[package]]
 name = "sunsnake-pico"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "cortex-m",
  "cortex-m-rt",
