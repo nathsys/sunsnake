@@ -284,7 +284,7 @@ fn finds_zugzwang_mate() {
 #[test]
 fn run_exits_when_input_closes() {
     let mut host = Mock::with_input(&["uci", "isready"]);
-    assert!(!run(&mut host, &[], &mut Options::default()));
+    assert!(!run(&mut host, Tt::default(), &mut Options::default()));
     assert!(host.out.ends_with("readyok\n"));
 }
 
@@ -293,7 +293,7 @@ fn run_exits_when_input_closes() {
 fn setoption_hash_asks_for_a_new_table() {
     let mut host = Mock::with_input(&["setoption name Hash value 64", "isready"]);
     let mut options = Options::default();
-    assert!(run(&mut host, &[], &mut options));
+    assert!(run(&mut host, Tt::default(), &mut options));
     assert_eq!(options.hash_mb, 64);
     assert_eq!(host.input, ["isready"], "the loop should stop right after setoption");
 }
@@ -303,7 +303,7 @@ fn setoption_hash_asks_for_a_new_table() {
 fn setoption_same_hash_keeps_table() {
     let mut host = Mock::with_input(&["setoption name Hash value 16", "isready"]);
     let mut options = Options::default();
-    assert!(!run(&mut host, &[], &mut options));
+    assert!(!run(&mut host, Tt::default(), &mut options));
     assert_eq!(options.hash_mb, 16);
     assert!(host.out.ends_with("readyok\n"));
 }
@@ -313,7 +313,7 @@ fn setoption_same_hash_keeps_table() {
 fn opponent_rating_sets_the_style() {
     let style = |line| {
         let mut options = Options::default();
-        run(&mut Mock::with_input(&[line]), &[], &mut options);
+        run(&mut Mock::with_input(&[line]), Tt::default(), &mut options);
         options.style
     };
     assert!(style("setoption name UCI_Opponent value BOT 3200 computer Strong Bot") < 0);
@@ -326,10 +326,10 @@ fn opponent_rating_sets_the_style() {
 fn setoption_threads() {
     let mut host = Mock::with_input(&["setoption name Threads value 4", "isready"]);
     let mut options = Options::default();
-    assert!(!run(&mut host, &[], &mut options));
+    assert!(!run(&mut host, Tt::default(), &mut options));
     assert_eq!(options.threads, 4);
     let mut host = Mock::with_input(&["setoption name Threads value 1000"]);
-    run(&mut host, &[], &mut options);
+    run(&mut host, Tt::default(), &mut options);
     assert_eq!(options.threads, 64);
 }
 
@@ -366,7 +366,7 @@ fn ponderhit_with_threads_ends() {
 fn setoption_clamps_and_ignores_unknown() {
     let mut host = Mock::with_input(&["setoption name Ponder value true", "setoption name hash value 0"]);
     let mut options = Options::default();
-    assert!(run(&mut host, &[], &mut options));
+    assert!(run(&mut host, Tt::default(), &mut options));
     assert_eq!(options.hash_mb, 1);
 }
 

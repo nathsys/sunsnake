@@ -4,6 +4,7 @@ mod input;
 use core::fmt::{self, Write};
 use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use input::Input;
+use sunsnake::tt::Tt;
 use sunsnake::uci::{self, Options};
 
 pub use sunsnake::tt::Slot;
@@ -20,6 +21,8 @@ pub struct Board<'a, W> {
     pub serial: W,
     /// Hash table, best as large as the free RAM allows.
     pub table: &'a [Slot],
+    /// Table of static evals, a power of two in size or empty.
+    pub evals: &'a [Slot],
     /// Lowest address that the stack can grow to.
     pub stack_end: usize,
     /// Waits for the next interrupt.
@@ -38,12 +41,12 @@ pub fn tick() {
 
 /// Plays over the serial port forever.
 pub fn run<W: Write>(board: Board<W>) -> ! {
-    let table = board.table;
+    let (table, evals) = (board.table, board.evals);
     let mut host = Host(board);
     let mut options = Options::default();
     // The table has a fixed size, so quit and a new Hash size both just start over.
     loop {
-        uci::run(&mut host, table, &mut options);
+        uci::run(&mut host, Tt::with_tables(table, evals), &mut options);
     }
 }
 

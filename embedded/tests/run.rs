@@ -20,7 +20,7 @@ fn plays_over_serial() {
     let sleep = || std::thread::sleep(Duration::from_millis(1));
     std::thread::Builder::new()
         .stack_size(16 << 20)
-        .spawn(move || run(Board { serial: Serial(tx), table: &TABLE, stack_end: 0, sleep }))
+        .spawn(move || run(Board { serial: Serial(tx), table: &TABLE, evals: &[], stack_end: 0, sleep }))
         .unwrap();
     let send = |s: &str| s.bytes().for_each(receive);
     let wait = |word: &str| {

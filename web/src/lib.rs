@@ -75,7 +75,7 @@ pub extern "C" fn input() -> *const AtomicU8 {
 /// Runs the UCI commands in the first bytes of the input.
 #[unsafe(no_mangle)]
 pub extern "C" fn run(len: usize) {
-    uci::run(&mut Web { next: 0, end: len.min(INPUT.len()) }, &TABLE, &mut Options::default());
+    uci::run(&mut Web { next: 0, end: len.min(INPUT.len()) }, Tt::new(&TABLE), &mut Options::default());
 }
 
 /// Prints the board, legal moves and result after the moves in the input.

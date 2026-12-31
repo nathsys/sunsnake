@@ -64,5 +64,5 @@ fn main() -> ! {
     syst.enable_interrupt();
     syst.enable_counter();
 
-    run(Board { serial: tx, table: &TABLE, stack_end: heap_start() as usize, sleep: cortex_m::asm::wfi })
+    run(Board { serial: tx, table: &TABLE, evals: &[], stack_end: heap_start() as usize, sleep: cortex_m::asm::wfi })
 }

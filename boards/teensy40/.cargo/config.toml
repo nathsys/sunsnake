@@ -1,0 +1,10 @@
+[build]
+target = "thumbv7em-none-eabihf"
+
+[target.thumbv7em-none-eabihf]
+runner = "tycmd upload -f elf"
+rustflags = ["-C", "link-arg=-Tt4link.x", "-C", "target-cpu=cortex-m7"]
+
+[env]
+TEENSY4_STACK_SIZE = "168K"
+TEENSY4_HEAP_SIZE = "0"

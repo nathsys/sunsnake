@@ -1,0 +1,27 @@
+[package]
+name = "sunsnake-teensy40"
+version = "1.1.0"
+edition = "2024"
+rust-version = "1.88"
+authors = ["Nathanael Mohanu"]
+description = "Sunsnake chess engine on a Teensy 4.0."
+license = "MIT"
+publish = false
+
+[dependencies]
+cortex-m = "0.7"
+cortex-m-rt = "0.7"
+sunsnake-embedded = { path = "../../embedded", features = ["dsp"] }
+teensy4-bsp = { version = "0.6", features = ["rt"] }
+teensy4-panic = "0.3"
+usb-device = "0.3"
+usbd-serial = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = true
+
+[workspace]

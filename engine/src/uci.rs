@@ -1,7 +1,7 @@
 use crate::learned::Learned;
 use crate::params::{hard_limit, soft_limit, style};
 use crate::search::{Limits, Search};
-use crate::tt::{Slot, Tt};
+use crate::tt::Tt;
 use crate::{Host, history::History};
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use sunsnake_core::{Move, Position, is_legal_dyn, make_move_dyn, move_to_string, parse_move};
@@ -232,9 +232,8 @@ pub fn process<H: Host>(line: &str, host: &mut H, game: &mut Game) -> bool {
 
 /// Loop that processes input lines.
 /// Returns true when the hash size changed, so the host should reallocate the table and run again.
-pub fn run<H: Host>(host: &mut H, tt: &[Slot], options: &mut Options) -> bool {
+pub fn run<H: Host>(host: &mut H, tt: Tt, options: &mut Options) -> bool {
     let mut buf = [0u8; BUFFSIZE];
-    let tt = if cfg!(feature = "big-net") { Tt::with_evals(tt) } else { Tt::new(tt) };
     let mut game = Game { tt, options: *options, ..Default::default() };
     while let Some(n) = host.wait_line(&mut buf) {
         let line = core::str::from_utf8(&buf[..n]).unwrap_or("");

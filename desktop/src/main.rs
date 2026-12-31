@@ -4,7 +4,7 @@ use std::fmt;
 use std::io::{self, BufRead, Write as _};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Instant;
-use sunsnake::tt::Slot;
+use sunsnake::tt::{Slot, Tt};
 use sunsnake::uci::Options;
 use sunsnake::{Host, uci};
 
@@ -92,7 +92,7 @@ fn play(rx: Receiver<String>) {
     let mut options = Options::default();
     loop {
         let tt: Vec<Slot> = (0..(options.hash_mb << 20) / size_of::<Slot>()).map(|_| Slot::default()).collect();
-        if !uci::run(&mut host, &tt, &mut options) {
+        if !uci::run(&mut host, Tt::with_evals(&tt), &mut options) {
             break;
         }
     }

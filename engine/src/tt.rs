@@ -98,14 +98,19 @@ pub struct Tt<'a> {
 
 impl<'a> Tt<'a> {
     pub fn new(slots: &'a [Slot]) -> Self {
-        Self { slots, evals: &[], age: AtomicU8::new(0) }
+        Self::with_tables(slots, &[])
+    }
+
+    /// Keeps static evals in a table of their own, a power of two in size.
+    pub fn with_tables(slots: &'a [Slot], evals: &'a [Slot]) -> Self {
+        Self { slots, evals, age: AtomicU8::new(0) }
     }
 
     /// Gives up to an eighth of the slots to static evals, for networks that are slow to evaluate.
     pub fn with_evals(slots: &'a [Slot]) -> Self {
         let n = (slots.len() / 8).min(MAX_EVALS).checked_ilog2().map_or(0, |bits| 1 << bits);
         let (evals, slots) = slots.split_at(n);
-        Self { slots, evals, age: AtomicU8::new(0) }
+        Self::with_tables(slots, evals)
     }
 
     fn slot(&self, hash: Hash) -> Option<&Slot> {
