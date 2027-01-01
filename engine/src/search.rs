@@ -6,7 +6,7 @@ use crate::learned::{Learned, nudge};
 #[cfg(feature = "nnue")]
 use crate::nnue::{self, Accumulator, NET, RefreshCache};
 use crate::params::*;
-use crate::picker::{MovePicker, danger};
+use crate::picker::{MovePicker, danger, victim};
 use crate::see::see_ge;
 use crate::tt::{EXACT, Entry, LOWER, Tt, UPPER};
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -313,6 +313,12 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         nudge(&mut quiet[pos.player as usize][pos.piece_on(from)][to], bonus);
     }
 
+    /// Nudge a capture's history towards the bonus sign.
+    fn bump_capture(&mut self, pos: &Position, m: Move, bonus: i32) {
+        let (from, to, _) = decode(m);
+        nudge(&mut self.learned.captures[pos.piece_on(from)][to][victim(pos, m)], bonus);
+    }
+
     /// Finds and remembers the squares the opponent attacks.
     fn find_threats(&mut self, pos: &Position, ply: usize) -> BitBoard {
         self.threats[ply] = match pos.player {
@@ -379,7 +385,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         let mut best = stand_pat;
         let mut picker = MovePicker::captures();
         for _ in 0..QUIESCE_MAX_CAPTURES {
-            let Some(cap) = picker.next(pos, &self.learned.quiet, [None; 2]) else { break };
+            let Some(cap) = picker.next(pos, self.learned, [None; 2]) else { break };
             let mut child = *pos;
             make_move_dyn(&mut child, cap);
             self.tt.prefetch(child.hash);
@@ -437,11 +443,21 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         -self.negamax(&child, accs, depth, -beta, -beta + 1, ply + 1) >= beta
     }
 
-    /// Extra depth for a TT move that is the only good move, searching the others at reduced depth below its score.
-    fn extension(&mut self, pos: &Position, accs: &Accs, depth: i32, ply: i32, tt_move: Option<Move>, pv: bool) -> i32 {
+    /// Extra depth for a TT move that is the only good move and less for one of many, or an error with the score when the others beat beta too.
+    #[allow(clippy::too_many_arguments)]
+    fn extension(
+        &mut self,
+        pos: &Position,
+        accs: &Accs,
+        depth: i32,
+        ply: i32,
+        tt_move: Option<Move>,
+        pv: bool,
+        beta: i32,
+    ) -> Result<i32, i32> {
         let p = ply as usize;
         let (Some(m), Some(e)) = (tt_move, self.tt.probe(pos.hash)) else {
-            return 0;
+            return Ok(0);
         };
         let tt_score = from_tt(e.score as i32, ply);
         if depth < SINGULAR_MIN_DEPTH
@@ -451,53 +467,50 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             || e.bound == UPPER
             || tt_score.abs() >= MATE - MAX_PLY
         {
-            return 0;
+            return Ok(0);
         }
-        let s_beta = tt_score - 2 * depth;
+        let s_beta = tt_score - 7 * depth / 4;
         self.excluded[p] = m;
         let score = self.negamax(pos, accs, (depth - 1) / 2, s_beta - 1, s_beta, ply);
         self.excluded[p] = 0;
         // Two extra depths when the other moves are far worse, or three for a quiet move, but not forever.
         let double = !pv && score < s_beta - DOUBLE_MARGIN && ply < 2 * self.root_depth;
         let triple = double && m & (CAPTURE | PROMOTION) == 0 && score < s_beta - TRIPLE_MARGIN;
-        if score < s_beta { 1 + double as i32 + triple as i32 } else { 0 }
+        if score < s_beta {
+            Ok(1 + double as i32 + triple as i32)
+        } else if !pv && score >= beta && score.abs() < MATE - MAX_PLY {
+            Err(score)
+        } else {
+            Ok(if tt_score >= beta || self.cut[p] { -2 } else { 0 })
+        }
     }
 
-    /// Late move reduction for a quiet move, smaller for good history.
-    fn reduction(&self, pos: &Position, m: Move, i: usize, depth: i32, ply: usize, pv: bool) -> i32 {
-        let r = lmr_reduction(depth, i) - self.hist(pos, m, ply) / LMR_HISTORY_DIV;
-        // Reduce more at expected cut nodes and less at PV nodes.
-        let r = r.clamp(0, depth - 2) + self.cut[ply] as i32 - pv as i32;
-        r.clamp(0, depth - 2)
+    /// Late move reduction for a quiet move in 1024ths, smaller for good history and larger when the eval isn't improving.
+    fn reduction(&self, depth: i32, i: usize, history: i32, improving: bool) -> i32 {
+        lmr_reduction(depth, i) - history * 1024 / LMR_HISTORY_DIV + !improving as i32 * LMR_WORSENING
     }
 
-    /// Whether this quiet move and all later ones are too unlikely to raise alpha.
-    fn too_late(&self, i: usize, depth: i32, eval: i32, alpha: i32, improving: bool) -> bool {
-        (depth <= LMP_MAX_DEPTH && i >= lmp_limit(depth, improving))
-            || (depth <= FUTILITY_MAX_DEPTH && eval + futility_margin(depth) <= alpha)
-    }
-
-    /// Whether a later quiet move is so unlikely to raise alpha that it is not searched.
+    /// Whether a later quiet move is so unlikely to raise alpha at its reduced depth that it is not searched.
     #[allow(clippy::too_many_arguments)]
     fn skip_quiet(
         &self,
         pos: &Position,
         m: Move,
         i: usize,
+        history: i32,
         depth: i32,
         eval: i32,
         alpha: i32,
         improving: bool,
     ) -> bool {
-        self.too_late(i, depth, eval, alpha, improving)
-            || (depth <= SEE_QUIET_MAX_DEPTH && !see_ge(pos, m, see_quiet_margin(depth)))
+        let depth = (depth - 1 - self.reduction(depth, i, history, improving) / 1024).max(0);
+        (depth <= FUTILITY_MAX_DEPTH && eval + futility_margin(depth) <= alpha)
+            || !see_ge(pos, m, see_quiet_margin(depth))
     }
 
     /// Whether a later capture is so unlikely to raise alpha that it is not searched.
     fn skip_capture(&self, pos: &Position, m: Move, depth: i32, eval: i32, alpha: i32) -> bool {
-        let (_, to, flag) = decode(m);
-        let victim = if flag == EP_CAPTURE { PAWN } else { pos.piece_on(to) };
-        let hopeless = m & PROMOTION == 0 && eval + capture_margin(depth) + SEE_VALUE[victim] <= alpha;
+        let hopeless = m & PROMOTION == 0 && eval + capture_margin(depth) + SEE_VALUE[victim(pos, m)] <= alpha;
         (depth <= CAPTURE_MAX_DEPTH && hopeless)
             || (depth <= SEE_PRUNE_MAX_DEPTH && !see_ge(pos, m, see_prune_margin(depth)))
     }
@@ -565,12 +578,12 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         let reduce = tt_move.is_none() && depth >= IIR_MIN_DEPTH && excluded == 0 && !in_check;
         let mut depth = depth - reduce as i32;
 
-        // Whether the eval went up since our last move.
+        // Whether the eval went up since our last move, or is good enough already.
         let p = ply as usize;
         let eval = if in_check { -INF } else { self.eval(pos, accs) };
         self.evals[p] = eval;
         let before = if ply >= 2 { self.evals[p - 2] } else { -INF };
-        let improving = !in_check && before != -INF && eval > before;
+        let improving = !in_check && (before != -INF && eval > before || eval >= beta);
 
         // Correct the depth when the last move was reduced and the eval shows that was too much or too little.
         if ply >= 2 && !in_check && excluded == 0 && self.evals[p - 1] != -INF {
@@ -608,16 +621,19 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
 
         // Move loop.
         let tt_move = tt_move.filter(|&m| is_legal_dyn(pos, m));
-        let extension = self.extension(pos, accs, depth, ply, tt_move, pv);
+        let extension = match self.extension(pos, accs, depth, ply, tt_move, pv, beta) {
+            Ok(extension) => extension,
+            Err(score) => return score,
+        };
         let threats = self.find_threats(pos, p);
         let mut picker = MovePicker::new(tt_move, threats);
         let (mut best, mut best_score) = (0, -INF);
-        let mut quiets = [0u16; 64];
-        let mut nq = 0;
+        let (mut quiets, mut captures) = ([0u16; 64], [0u16; 32]);
+        let (mut nq, mut nc) = (0, 0);
         let mut checks = None;
 
         for i in 0usize.. {
-            let Some(m) = picker.next(pos, &self.learned.quiet, self.learned.cont.get(p)) else {
+            let Some(m) = picker.next(pos, self.learned, self.learned.cont.get(p)) else {
                 if i == 0 {
                     return if in_check { -MATE + ply } else { 0 };
                 }
@@ -631,14 +647,16 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             // Pruning of unlikely moves, once there is one that does not get mated.
             let may_skip = !in_check && best_score > -(MATE - MAX_PLY);
             let quiet = m & (CAPTURE | PROMOTION) == 0;
-            if may_skip && quiet && self.skip_quiet(pos, m, i, depth, eval, alpha, improving) {
+            let late = depth <= LMP_MAX_DEPTH && i >= lmp_limit(depth, improving);
+            if may_skip && quiet && (late || self.skip_quiet(pos, m, i, picker.score(), depth, eval, alpha, improving))
+            {
                 let checks = checks.get_or_insert_with(|| check_squares(pos));
                 let gives_check = |m| {
                     let (from, to, _) = decode(m);
                     checks[pos.piece_on(from)] >> to & 1 != 0
                 };
                 // No later quiet move can do better, so only the checks are left.
-                if self.too_late(i, depth, eval, alpha, improving) {
+                if late {
                     picker.keep_quiets(gives_check);
                 }
                 if !gives_check(m) {
@@ -664,10 +682,11 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             } else {
                 let reduce = i >= LMR_MIN_MOVE && depth >= LMR_MIN_DEPTH && quiet && !in_check;
                 let r = if reduce {
-                    // Less for checks, more when alpha came close to beta.
+                    // Less for checks and at PV nodes, more at expected cut nodes and when alpha came close to beta.
                     let narrow = pv && (beta - alpha) * 2 < self.root_window;
-                    let extra = narrow as i32 - child.in_check() as i32;
-                    (self.reduction(pos, m, i, depth, p, pv) + extra).clamp(0, depth - 2)
+                    let extra = narrow as i32 + self.cut[p] as i32 - pv as i32 - child.in_check() as i32;
+                    let r = self.reduction(depth, i, self.hist(pos, m, p), improving);
+                    ((r + extra * 1024) / 1024).clamp(0, depth - 2)
                 } else {
                     0
                 };
@@ -687,6 +706,11 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
                 }
                 if m & CAPTURE == 0 {
                     self.update_quiet(pos, m, depth, p, &quiets[..nq]);
+                } else {
+                    self.bump_capture(pos, m, history_bonus(depth));
+                }
+                for &c in &captures[..nc] {
+                    self.bump_capture(pos, c, -history_bonus(depth));
                 }
                 return score;
             }
@@ -698,6 +722,10 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             if quiet && nq < 64 {
                 quiets[nq] = m;
                 nq += 1;
+            }
+            if m & CAPTURE != 0 && nc < 32 {
+                captures[nc] = m;
+                nc += 1;
             }
         }
 
@@ -729,7 +757,7 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
         let threats = self.find_threats(pos, 0);
         let mut picker = MovePicker::new(prev_best, threats);
         for i in 0usize.. {
-            let Some(m) = picker.next(pos, &self.learned.quiet, [None; 2]) else { break };
+            let Some(m) = picker.next(pos, self.learned, [None; 2]) else { break };
             let before = self.nodes;
             let mut child = *pos;
             make_move_dyn(&mut child, m);
@@ -745,7 +773,8 @@ impl<'a, 'b, H: Host> Search<'a, 'b, H> {
             } else {
                 let quiet = m & (CAPTURE | PROMOTION) == 0;
                 let reduce = i >= LMR_MIN_MOVE && depth >= LMR_MIN_DEPTH && quiet && !in_check && !child.in_check();
-                let r = if reduce { self.reduction(pos, m, i, depth, 0, true) } else { 0 };
+                let r = (self.reduction(depth, i, self.hist(pos, m, 0), true) - 1024) / 1024;
+                let r = if reduce { r.clamp(0, depth - 2) } else { 0 };
                 self.pvs(&child, &next, depth, r, alpha, beta, 0)
             };
             self.history.pop();

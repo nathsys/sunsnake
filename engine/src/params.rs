@@ -16,22 +16,22 @@ pub const RFP_MAX_DEPTH: i32 = 6;
 pub const NULL_MIN_DEPTH: i32 = 3;
 pub const LMR_MIN_DEPTH: i32 = 3;
 pub const LMR_MIN_MOVE: usize = 3;
-pub const LMR_HISTORY_DIV: i32 = 5851;
+pub const LMR_HISTORY_DIV: i32 = 6398;
+pub const LMR_WORSENING: i32 = 321;
 pub const HISTORY_MAX: i32 = 16384;
 pub const LMP_MAX_DEPTH: i32 = 7;
-pub const FUTILITY_MAX_DEPTH: i32 = 6;
+pub const FUTILITY_MAX_DEPTH: i32 = 11;
 pub const RAZOR_MAX_DEPTH: i32 = 2;
 pub const SEE_PRUNE_MAX_DEPTH: i32 = 4;
 pub const HARD_NODE_FACTOR: u64 = 4;
 pub const SINGULAR_MIN_DEPTH: i32 = 8;
-pub const DOUBLE_MARGIN: i32 = 21;
+pub const DOUBLE_MARGIN: i32 = 19;
 pub const TRIPLE_MARGIN: i32 = 100;
 pub const STORED_CUT_MARGIN: i32 = 200;
 pub const QUIESCE_MAX_CAPTURES: usize = 3;
-pub const DEEPER_MARGIN: i32 = 42;
+pub const DEEPER_MARGIN: i32 = 43;
 pub const CAPTURE_MAX_DEPTH: i32 = 6;
-pub const SWING_MARGIN: i32 = 108;
-pub const SEE_QUIET_MAX_DEPTH: i32 = 6;
+pub const SWING_MARGIN: i32 = 107;
 pub const IIR_MIN_DEPTH: i32 = 4;
 pub const ASPIRATION_MIN_DEPTH: i32 = 5;
 pub const ASPIRATION_DELTA: i32 = 21;
@@ -45,7 +45,7 @@ pub const fn rfp_margin(depth: i32, improving: bool) -> i32 {
 
 #[inline(always)]
 pub const fn futility_margin(depth: i32) -> i32 {
-    107 + 101 * depth
+    67 + 52 * depth
 }
 
 /// Futility margin for captures, on top of the captured piece.
@@ -65,13 +65,12 @@ pub const fn null_reduction(depth: i32, lead: i32) -> i32 {
     3 + depth * 5 / 24 + if extra < 3 { extra } else { 3 }
 }
 
-/// Late move reduction by depth and move index, 0.94 + ln(depth) * ln(index) / 2.02.
+/// Late move reduction in 1024ths by depth and move index, 0.92 + ln(depth) * ln(index) / 2.02.
 #[inline(always)]
 pub const fn lmr_reduction(depth: i32, i: usize) -> i32 {
     let d = if depth < 63 { depth as usize } else { 63 };
     let m = if i < 63 { i } else { 63 };
-    let r = (963 + LN[d] * LN[m] / 2069) / 1024;
-    if r > depth - 2 { depth - 2 } else { r }
+    941 + LN[d] * LN[m] / 2073
 }
 
 #[inline(always)]
@@ -87,13 +86,13 @@ pub const fn see_prune_margin(depth: i32) -> i32 {
 
 #[inline(always)]
 pub const fn see_quiet_margin(depth: i32) -> i32 {
-    -49 * depth
+    -12 * depth * depth
 }
 
 #[inline(always)]
 pub const fn history_bonus(depth: i32) -> i32 {
-    let b = 312 * depth - 250;
-    if b < 2009 { b } else { 2009 }
+    let b = 334 * depth - 250;
+    if b < 1942 { b } else { 1942 }
 }
 
 /// Our own blitz rating on Lichess.

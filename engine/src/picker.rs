@@ -1,13 +1,19 @@
 use core::mem::MaybeUninit;
 use sunsnake_core::*;
 
+use crate::learned::Learned;
 use crate::see::see_ge;
 
 /// Quiet move scores by danger, side, piece and target square.
 pub type QuietHistory = [[[[i16; 64]; 6]; 2]; 4];
+/// Capture scores by piece, target square and victim.
+pub type CaptureHistory = [[[i16; 6]; 64]; 6];
 pub type ContHistory = [[i16; 64]; 6];
 /// Up to two more tables that score the quiet moves of a position.
 pub type ContTables<'a> = [Option<&'a ContHistory>; 2];
+
+/// What a victim adds to the history of its capture, so that only close captures trade places.
+const VICTIM_SCORE: [i32; 6] = [2000, 7800, 8250, 12700, 25000, 0];
 
 const TT: u8 = 0;
 const GENERATE: u8 = 1;
@@ -88,6 +94,13 @@ impl MovePicker {
         self.moves[self.next - 1]
     }
 
+    /// Score of the last move that take returned.
+    #[allow(clippy::unnecessary_cast)]
+    pub fn score(&self) -> i32 {
+        // SAFETY: only moves with a score are taken.
+        unsafe { self.scores[self.next - 1].assume_init() as i32 }
+    }
+
     /// Drops the quiet moves that are left and don't pass the test.
     pub fn keep_quiets(&mut self, keep: impl Fn(Move) -> bool) {
         let mut len = self.next;
@@ -102,7 +115,7 @@ impl MovePicker {
     }
 
     /// Generates the moves, putting captures and promotions in front, without the TT move.
-    fn generate(&mut self, pos: &Position) {
+    fn generate(&mut self, pos: &Position, his: &CaptureHistory) {
         generate_into(pos, &mut self.moves, self.captures_only);
         let mut len = self.moves.len();
         let mut noisy = 0;
@@ -114,7 +127,7 @@ impl MovePicker {
                 self.moves.swap(i, len);
             } else if m & (CAPTURE | PROMOTION) != 0 {
                 self.moves.swap(i, noisy);
-                self.scores[noisy].write(noisy_score(pos, m) as Score);
+                self.scores[noisy].write(noisy_score(pos, m, his) as Score);
                 noisy += 1;
                 i += 1;
             } else {
@@ -125,7 +138,7 @@ impl MovePicker {
     }
 
     /// Returns the next move, or None when every move has been handed out.
-    pub fn next(&mut self, pos: &Position, his: &QuietHistory, cont: ContTables) -> Option<Move> {
+    pub fn next(&mut self, pos: &Position, his: &Learned, cont: ContTables) -> Option<Move> {
         loop {
             match self.stage {
                 TT => {
@@ -133,7 +146,7 @@ impl MovePicker {
                     return Some(self.tt_move);
                 }
                 GENERATE => {
-                    self.generate(pos);
+                    self.generate(pos, &his.captures);
                     self.stage = GOOD_NOISY;
                 }
                 GOOD_NOISY => {
@@ -157,7 +170,7 @@ impl MovePicker {
                         let (from, to, _) = decode(self.moves[i]);
                         let piece = pos.piece_on(from);
                         let c: i32 = cont.iter().flatten().map(|c| c[piece][to] as i32).sum();
-                        let h = his[danger(self.threats, from, to)][pos.player as usize][piece][to] as i32;
+                        let h = his.quiet[danger(self.threats, from, to)][pos.player as usize][piece][to] as i32;
                         self.scores[i].write((h + c) as Score);
                     }
                     self.stage = QUIETS;
@@ -185,13 +198,19 @@ impl MovePicker {
     }
 }
 
-/// Orders captures by victim then attacker, and promotions by piece.
+/// Piece that a capture takes.
+pub fn victim(pos: &Position, m: Move) -> usize {
+    let (_, to, flag) = decode(m);
+    if flag == EP_CAPTURE { PAWN } else { pos.piece_on(to) }
+}
+
+/// Orders captures by victim and history, and promotions by piece.
 #[inline(always)]
-fn noisy_score(pos: &Position, m: Move) -> i32 {
+fn noisy_score(pos: &Position, m: Move, his: &CaptureHistory) -> i32 {
     let (from, to, flag) = decode(m);
     if flag & CAPTURE == 0 {
         return (flag - PROMOTION) as i32;
     }
-    let to_piece = if flag == EP_CAPTURE { PAWN } else { pos.piece_on(to) };
-    (to_piece * 8) as i32 - pos.piece_on(from) as i32
+    let victim = victim(pos, m);
+    (VICTIM_SCORE[victim] + his[pos.piece_on(from)][to][victim] as i32) / 2
 }
