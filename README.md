@@ -8,15 +8,25 @@ This repository has the engine and the firmware for a collection of microcontrol
 the [Raspberry Pi Pico](boards/pico), the [Teensy 4.0](boards/teensy40) and the [NUCLEO-F411RE](boards/nucleo-f411re), with [a guide](#using-another-microcontroller) for adding your own
 
 [![Play in your browser](https://img.shields.io/badge/Play_in-your_browser-257de0?style=for-the-badge)](https://nathsys.dev/sunsnake/)
+
+[![Checks](https://img.shields.io/github/actions/workflow/status/nathsys/sunsnake/ci.yml?branch=main&event=push&style=for-the-badge&label=checks)](https://github.com/nathsys/sunsnake/actions)
+[![Release](https://img.shields.io/github/v/release/nathsys/sunsnake?style=for-the-badge&label=release&color=257de0)](https://github.com/nathsys/sunsnake/releases/latest)
+[![License](https://img.shields.io/github/license/nathsys/sunsnake?style=for-the-badge&color=257de0)](LICENSE)
+
+**On a PC**
+
 [![Play on lichess](https://img.shields.io/badge/Play_on-lichess-000000?style=for-the-badge&logo=lichess&logoColor=white)](https://lichess.org/@/sunsnake-engine)
 [![Blitz rating](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fnathsys.dev%2Fsunsnake%2Fratings.json&query=%24.engine&style=for-the-badge&label=blitz%20rating&color=257de0)](https://lichess.org/@/sunsnake-engine/perf/blitz)
-[![Checks](https://img.shields.io/github/actions/workflow/status/nathsys/sunsnake/ci.yml?branch=main&event=push&style=for-the-badge&label=checks)](https://github.com/nathsys/sunsnake/actions)
 
-[![Play the Pico on lichess](https://img.shields.io/badge/Play_the_Pico-on_lichess-c51a4a?style=for-the-badge&logo=raspberrypi&logoColor=white)](https://lichess.org/@/sunsnake-pico)
-[![Blitz rating of the Pico](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fnathsys.dev%2Fsunsnake%2Fratings.json&query=%24.pico&style=for-the-badge&label=Pico%20blitz%20rating&color=c51a4a)](https://lichess.org/@/sunsnake-pico/perf/blitz)
+**On a Raspberry Pi Pico**
 
-[![Play the Teensy on lichess](https://img.shields.io/badge/Play_the_Teensy-on_lichess-2e8b57?style=for-the-badge)](https://lichess.org/@/sunsnake-teensy)
-[![Blitz rating of the Teensy](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fnathsys.dev%2Fsunsnake%2Fratings.json&query=%24.teensy&style=for-the-badge&label=Teensy%20blitz%20rating&color=2e8b57)](https://lichess.org/@/sunsnake-teensy/perf/blitz)
+[![Play the Pico on lichess](https://img.shields.io/badge/Play_on-lichess-c51a4a?style=for-the-badge&logo=raspberrypi&logoColor=white)](https://lichess.org/@/sunsnake-pico)
+[![Blitz rating of the Pico](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fnathsys.dev%2Fsunsnake%2Fratings.json&query=%24.pico&style=for-the-badge&label=blitz%20rating&color=c51a4a)](https://lichess.org/@/sunsnake-pico/perf/blitz)
+
+**On a Teensy 4.0**
+
+[![Play the Teensy on lichess](https://img.shields.io/badge/Play_on-lichess-2e8b57?style=for-the-badge)](https://lichess.org/@/sunsnake-teensy)
+[![Blitz rating of the Teensy](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fnathsys.dev%2Fsunsnake%2Fratings.json&query=%24.teensy&style=for-the-badge&label=blitz%20rating&color=2e8b57)](https://lichess.org/@/sunsnake-teensy/perf/blitz)
 
 [Strength](#how-strong-is-it) | [On a microcontroller](#on-a-microcontroller) | [Add your own board](#using-another-microcontroller) | [How it works](#how-it-works) | [Results](#results) | [Download](#download) | [Building](#building) | [Features](#features)
 
