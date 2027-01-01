@@ -13,9 +13,9 @@ the [Raspberry Pi Pico](boards/pico), the [Teensy 4.0](boards/teensy40) and the 
 [![Release](https://img.shields.io/github/v/release/nathsys/sunsnake?style=for-the-badge&label=release&color=257de0)](https://github.com/nathsys/sunsnake/releases/latest)
 [![License](https://img.shields.io/github/license/nathsys/sunsnake?style=for-the-badge&color=257de0)](LICENSE)
 
-**On a PC**
+**On a PC (Intel i5-6500T)**
 
-[![Play on lichess](https://img.shields.io/badge/Play_on-lichess-000000?style=for-the-badge&logo=lichess&logoColor=white)](https://lichess.org/@/sunsnake-engine)
+[![Play on lichess](https://img.shields.io/badge/Play_on-lichess-257de0?style=for-the-badge&logo=lichess&logoColor=white)](https://lichess.org/@/sunsnake-engine)
 [![Blitz rating](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fnathsys.dev%2Fsunsnake%2Fratings.json&query=%24.engine&style=for-the-badge&label=blitz%20rating&color=257de0)](https://lichess.org/@/sunsnake-engine/perf/blitz)
 
 **On a Raspberry Pi Pico**
