@@ -67,8 +67,8 @@ The desktop and the microcontrollers run almost the same search, with a differen
 | Processor                                | Ryzen 9 7900X, one thread | Cortex-M4, 100 MHz | Cortex-M0+, 200 MHz | Cortex-M7, 600 MHz |
 | Hash table                               | 256 MB                    | 16 KB              | 64 KB               | 128 KB             |
 | Network                                  | 3.1 MB                    | 393 KB             | 393 KB              | 393 KB             |
-| Positions per second                     | 3.0 million               | 9,900              | 10,500              | 119,000            |
-| Depth after 5 seconds, starting position | 22                        | 10                 | 10                  | 14                 |
+| Positions per second                     | 2.9 million               | 9,900              | 10,500              | 119,000            |
+| Depth after 5 seconds, starting position | 25                        | 10                 | 10                  | 14                 |
 
 </div>
 
@@ -81,7 +81,7 @@ The desktop and the microcontrollers run almost the same search, with a differen
   <em>The NUCLEO-F411RE, the Raspberry Pi Pico and the Teensy 4.0</em>
 </p>
 
-The example board is the NUCLEO-F411RE from ST. It has 512 KB of flash, and the engine fills 487 KB of it. Most of that is the network. The hash table gets 16 KB of RAM, and most of the rest is stack for the search.
+The example board is the NUCLEO-F411RE from ST. It has 512 KB of flash, and the engine fills 489 KB of it. Most of that is the network. The hash table gets 16 KB of RAM, and most of the rest is stack for the search.
 
 It speaks UCI over the USB cable, so a chess program on the PC can use the board like any other engine.
 
@@ -135,7 +135,7 @@ This is roughly what a chip needs:
 
 |                                 | With the network | Without it |
 | ------------------------------- | ---------------- | ---------- |
-| Flash                           | 487 KB           | 97 KB      |
+| Flash                           | 489 KB           | 97 KB      |
 | RAM, with a hash table of 16 KB | 96 KB            | 64 KB      |
 
 </div>
@@ -311,9 +311,9 @@ Search:
 - Quiescence search over the best three captures
 - Transposition table with depth-preferred replacement, also used for static evals on the desktop and the Teensy
 - Null-move pruning, reverse futility pruning and razoring
-- Late move, futility and SEE pruning, stricter when the eval is not improving
+- Late move pruning, and futility and SEE pruning by the depth a move would be reduced to, stricter when the eval is not improving
 - Late move reductions, adjusted by history, checks and expected node type
-- Internal iterative reduction and singular extension, up to three depths
+- Internal iterative reduction, singular extension up to three depths, and multi-cut
 - Depth adjusted by how the eval changed after a reduced move, and by how far a move beat expectations
 - Repetitions seen one move early on the desktop
 - Lazy SMP with a lock-free hash table
@@ -321,7 +321,7 @@ Search:
 
 Move ordering:
 
-- Hash move, captures by MVV-LVA and SEE, then quiet moves by history
+- Hash move, captures by victim, history and SEE, then quiet moves by history
 - History split by whether a move leaves or enters an attacked square
 - Continuation history over the last two moves on the desktop
 - Histories are kept between the moves of a game
@@ -331,7 +331,7 @@ Evaluation:
 
 - Desktop network: (768x4 -> 512)x2 -> (16 -> 32 -> 1)x8, with mirrored king buckets
 - Microcontroller network: (768 -> 256)x2 -> 1x8, with mirrored inputs
-- Correction by the minor pieces on the board, learned during the game, on the desktop
+- Correction by the minor pieces on the board and by the pieces of each side, learned during the game, on the desktop
 - Optional evaluation without a network: PeSTO piece-square tables with tuned terms for pawns, mobility, rooks and king safety
 
 </details>
@@ -339,6 +339,8 @@ Evaluation:
 ## Credits
 
 The networks are trained with [bullet](https://github.com/jw1912/bullet) by Jamie Whiting, and the code that runs them follows the layout of its examples.
+
+Several ideas in the search were inspired by [Stockfish](https://github.com/official-stockfish/Stockfish). The code is our own, and every idea had to win its place in matches.
 
 The piece-square tables in `engine/src/pst.rs` are from PeSTO by Ronald Friederich, as published on the [Chess Programming Wiki](https://www.chessprogramming.org/PeSTO%27s_Evaluation_Function).
 
