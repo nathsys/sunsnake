@@ -1,8 +1,9 @@
 <div align="center">
 
-# Sunsnake: a chess engine for microcontrollers and PC
+# Sunsnake
 
-**Written in Rust, with a neural network that was trained entirely on its own games**
+**A chess engine for microcontrollers and PC**<br>
+Written in Rust, with a neural network that was trained entirely on its own games
 
 [![Checks](https://img.shields.io/github/actions/workflow/status/nathsys/sunsnake/ci.yml?branch=main&event=push&style=for-the-badge&label=checks)](https://github.com/nathsys/sunsnake/actions)
 [![Release](https://img.shields.io/github/v/release/nathsys/sunsnake?style=for-the-badge&label=release&color=257de0)](https://github.com/nathsys/sunsnake/releases/latest)
@@ -36,6 +37,13 @@ The other three play on Lichess from their own accounts, and their ratings are u
 - **You can build on it.** The code that is the same on every chip is separate, so a new board needs as little as 68 lines.
 
 <p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/structure-dark.svg">
+  <img alt="One engine for the PC, the browser and the microcontrollers" src="docs/structure-light.svg">
+</picture>
+</p>
+
+<p align="center">
   <img alt="The Nucleo on a wooden chess board" src="docs/nucleo.jpg" width="250">
   <img alt="A Raspberry Pi Pico next to a pen, in front of a screen with the output of its search" src="docs/pico.jpg" width="250">
   <img alt="A Teensy 4.0 between a twenty-sided die and a wooden knight, with its light on" src="docs/teensy.jpg" width="250"><br>
@@ -50,6 +58,7 @@ The highest rated bot it has beaten is [Disrespect_Fish](https://lichess.org/9z5
 
 - [How it works](docs/how-it-works.md): the search, the network, the training, and the ideas that did and didn't work
 - [Microcontrollers](docs/microcontrollers.md): how each board was made fast, and how to add your own
+- [Building](docs/building.md): how to compile it for the PC, the browser and the boards, and what is in each folder
 
 ## Download
 
@@ -61,42 +70,6 @@ The [latest release](https://github.com/nathsys/sunsnake/releases/latest) has re
 - **NUCLEO-F411RE:** copy the `.bin` file to the drive of the board.
 
 The boards then speak UCI over their serial port.
-
-## Building
-
-```bash
-cargo build --release                         # desktop engine
-cargo build --release -p sunsnake             # engine library with the network for microcontrollers
-cargo build --release --no-default-features   # evaluation without a network
-```
-
-The desktop engine ends up in `target/release/sunsnake` and works in any chess program that supports UCI. It has two options, `Hash` in MB and `Threads`.
-
-To run it on a board, connect it and use `cargo run --release` in its folder. The Nucleo needs [probe-rs](https://probe.rs) for this, the Pico needs [picotool](https://github.com/raspberrypi/picotool) and the Teensy needs [TyTools](https://github.com/Koromix/tytools). Hold the BOOTSEL button while you connect the Pico for the first time.
-
-The [browser version](https://nathsys.dev/sunsnake/) is the same engine as WebAssembly, with the network for microcontrollers. To run it yourself you need the Rust target `wasm32-unknown-unknown` and any web server:
-
-```bash
-cd web
-cargo build --release
-cp target/wasm32-unknown-unknown/release/sunsnake_web.wasm sunsnake.wasm
-python3 -m http.server
-```
-
-`sunsnake datagen <threads> <games per thread> <output dir>` generates training data.
-
-<div align="center">
-
-| Folder     | Contents                                                |
-| ---------- | ------------------------------------------------------- |
-| `core`     | Board, move generation and hashing                      |
-| `engine`   | Search, evaluation, networks and UCI                    |
-| `desktop`  | Program for the PC, with threads and data generation    |
-| `embedded` | Everything a microcontroller needs, except the hardware |
-| `boards`   | One small project per board                             |
-| `web`      | The page to play against it in the browser              |
-
-</div>
 
 ## Credits
 
