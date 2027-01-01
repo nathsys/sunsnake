@@ -67,8 +67,8 @@ The desktop and the microcontrollers run almost the same search, with a differen
 | Processor                                | Ryzen 9 7900X, one thread | Cortex-M4, 100 MHz | Cortex-M0+, 200 MHz | Cortex-M7, 600 MHz |
 | Hash table                               | 256 MB                    | 16 KB              | 64 KB               | 128 KB             |
 | Network                                  | 3.1 MB                    | 393 KB             | 393 KB              | 393 KB             |
-| Positions per second                     | 2.9 million               | 9,900              | 10,500              | 119,000            |
-| Depth after 5 seconds, starting position | 25                        | 10                 | 10                  | 14                 |
+| Positions per second                     | 2.9 million               | 9,900              | 10,500              | 115,000            |
+| Depth after 5 seconds, starting position | 25                        | 10                 | 10                  | 19                 |
 
 </div>
 
