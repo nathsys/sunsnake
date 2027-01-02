@@ -42,7 +42,7 @@ The other three play on Lichess from their own accounts, and their ratings are u
   <source media="(prefers-color-scheme: dark)" srcset="docs/structure-dark.webp">
   <img alt="One engine for the PC, the browser and three microcontrollers, which the separate project Sunsnake Pocket also uses" src="docs/structure-light.webp" width="840">
 </picture><br>
-  <em><a href="https://gitlab.gnome.org/GNOME/adwaita-icon-theme">PC</a> and <a href="https://gitlab.gnome.org/GNOME/epiphany">browser</a> by the GNOME Project, <a href="https://github.com/fritzing/fritzing-parts/blob/develop/svg/core/breadboard/STM32_Nucleo_board_breadboard.svg">NUCLEO-F411RE</a> by Fabian Althaus for Fritzing, <a href="https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html">Raspberry Pi Pico</a> by Alasdair Allan and Jack Wills, <a href="https://github.com/feedforfools/teensy-pins-helper">Teensy 4.0</a> by Denis Ronchese (<a href="https://github.com/feedforfools/teensy-pins-helper/blob/main/LICENSE">BSD license</a>). Sunsnake Pocket is a photo. The boards are drawn to scale. This picture is shared under <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</em>
+  <em>Diagram made with <a href="https://github.com/python-pillow/Pillow">Pillow</a>. <a href="https://gitlab.gnome.org/GNOME/adwaita-icon-theme">PC</a> and <a href="https://gitlab.gnome.org/GNOME/epiphany">browser</a> by the GNOME Project, <a href="https://github.com/fritzing/fritzing-parts/blob/develop/svg/core/breadboard/STM32_Nucleo_board_breadboard.svg">NUCLEO-F411RE</a> by Fabian Althaus for Fritzing, <a href="https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html">Raspberry Pi Pico</a> by Alasdair Allan and Jack Wills, <a href="https://github.com/feedforfools/teensy-pins-helper">Teensy 4.0</a> by Denis Ronchese (<a href="https://github.com/feedforfools/teensy-pins-helper/blob/main/LICENSE">BSD license</a>). Sunsnake Pocket is a photo. The boards are drawn to scale. This picture is shared under <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</em>
 </p>
 
 <p align="center">
@@ -65,7 +65,8 @@ setoption name LateMoveReductions value false
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/ideas-dark.svg">
   <img alt="Elo gained or lost when each of the 38 ideas is turned off" src="docs/ideas-light.svg">
-</picture>
+</picture><br>
+  <em>Diagram made with Python</em>
 </p>
 
 [What each idea does and where to find it](docs/ideas.md)
