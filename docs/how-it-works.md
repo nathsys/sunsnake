@@ -19,7 +19,7 @@ The engine also remembers which moves worked well earlier in the game, so it doe
   <source media="(prefers-color-scheme: dark)" srcset="network-dark.svg">
   <img alt="The desktop network, from position to score" src="network-light.svg">
 </picture><br>
-  <em>Diagram made with Python, chess pieces by <a href="https://github.com/maurimo/chess-art">Maurizio Monge</a></em>
+  <em>Diagram made with <a href="https://github.com/cduck/drawsvg">drawsvg</a>, chess pieces by <a href="https://github.com/maurimo/chess-art">Maurizio Monge</a></em>
 </p>
 
 The picture shows the desktop network after 1. e4 e5 2. Nf3 Nc6, from left to right:
@@ -43,7 +43,7 @@ The network for microcontrollers is simpler. It has 256 values per side and one 
   <source media="(prefers-color-scheme: dark)" srcset="training-dark.svg">
   <img alt="The training loop" src="training-light.svg">
 </picture><br>
-  <em>Diagram made with Python</em>
+  <em>Diagram made with <a href="https://github.com/cduck/drawsvg">drawsvg</a></em>
 </p>
 
 The engine plays against itself and saves the positions with its own score and the result of the game. The games start from random openings or from positions in its own games on Lichess. The network learns to predict a mix of the two. A better network plays better games, and those are the training data for the next one.
@@ -59,7 +59,7 @@ Changes that affect how it plays only go in after winning a match against the cu
   <source media="(prefers-color-scheme: dark)" srcset="gains-dark.svg">
   <img alt="Elo gained by each change against the version before it" src="gains-light.svg">
 </picture><br>
-  <em>Diagram made with Python</em>
+  <em>Diagram made with <a href="https://github.com/cduck/drawsvg">drawsvg</a></em>
 </p>
 
 Each bar is the gain over the version before it, in order, with the 95% error. These are games against itself, which exaggerate differences, so the numbers don't add up to a rating.

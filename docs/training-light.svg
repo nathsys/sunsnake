@@ -1,18 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="840" height="128" viewBox="0 0 840 128" role="img" aria-label="The training loop" font-family="Helvetica, Arial, sans-serif" fill="#111111">
-<pattern id="hatch" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.1" height="3" fill="#111111"/></pattern>
-<pattern id="square" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.1" height="3" fill="#8a8a8a"/></pattern>
-<path d="M0 1 H840 M0 82 H840" fill="none" stroke="#111111" stroke-width="1.0"/>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="840" height="128" viewBox="0 0 840 128" role="img" aria-label="The training loop" font-family="Helvetica, Arial, sans-serif" fill="#111111">
+<defs>
+</defs>
+<path d="M0 1 H840 M0 82 H840" fill="none" stroke="#111111" stroke-width="1.0" />
 <text x="0" y="38" font-size="14" text-anchor="start" font-weight="700">1. Self-play</text>
 <text x="0" y="59" font-size="12.5" text-anchor="start">5,000 positions per move</text>
-<path d="M196 16 V68" fill="none" stroke="#111111" stroke-width="1.0"/>
+<path d="M196 16 V68" fill="none" stroke="#111111" stroke-width="1.0" />
 <text x="214" y="38" font-size="14" text-anchor="start" font-weight="700">2. Training data</text>
 <text x="214" y="59" font-size="12.5" text-anchor="start">2 billion positions</text>
-<path d="M410 16 V68" fill="none" stroke="#111111" stroke-width="1.0"/>
+<path d="M410 16 V68" fill="none" stroke="#111111" stroke-width="1.0" />
 <text x="428" y="38" font-size="14" text-anchor="start" font-weight="700">3. Training</text>
 <text x="428" y="59" font-size="12.5" text-anchor="start">on the GPU, with bullet</text>
-<path d="M624 16 V68" fill="none" stroke="#111111" stroke-width="1.0"/>
+<path d="M624 16 V68" fill="none" stroke="#111111" stroke-width="1.0" />
 <text x="642" y="38" font-size="14" text-anchor="start" font-weight="700">4. Match</text>
 <text x="642" y="59" font-size="12.5" text-anchor="start">new against current</text>
-<path d="M741 83 V112 H600 M240 112 H60 V90 M55.5 96 L60 89 L64.5 96" fill="none" stroke="#111111" stroke-width="1.0"/>
+<path d="M741 83 V112 H600 M240 112 H60 V90 M55.5 96 L60 89 L64.5 96" fill="none" stroke="#111111" stroke-width="1.0" />
 <text x="420" y="116.5" font-size="12.5" text-anchor="middle">A network that wins plays the next games</text>
 </svg>

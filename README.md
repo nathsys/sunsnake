@@ -66,7 +66,7 @@ setoption name LateMoveReductions value false
   <source media="(prefers-color-scheme: dark)" srcset="docs/ideas-dark.svg">
   <img alt="Elo gained or lost when each of the 38 ideas is turned off" src="docs/ideas-light.svg">
 </picture><br>
-  <em>Diagram made with Python</em>
+  <em>Diagram made with <a href="https://github.com/cduck/drawsvg">drawsvg</a></em>
 </p>
 
 [What each idea does and where to find it](docs/ideas.md)
@@ -103,7 +103,7 @@ The chess pieces in the browser version and the network picture are from [chess-
 
 The replay is made from the animation that Lichess exports for every game.
 
-None of the pictures come from an AI image generator. The charts, the training loop and the network picture are drawn by a Python script, and the Elo numbers in them come from our own matches. The diagram with the boards is put together with [Pillow](https://github.com/python-pillow/Pillow) from drawings by the people named below it and a photo of our own, with the font [Nimbus Sans](https://github.com/ArtifexSoftware/urw-base35-fonts) by URW++. The other photos are our own too. AI helped to write the scripts, but all the artwork is made by people.
+None of the pictures come from an AI image generator. The charts, the training loop and the network picture are drawn by a Python script with [drawsvg](https://github.com/cduck/drawsvg), and the Elo numbers in them come from our own matches. The diagram with the boards is put together with [Pillow](https://github.com/python-pillow/Pillow) from drawings by the people named below it and a photo of our own, with the font [Nimbus Sans](https://github.com/ArtifexSoftware/urw-base35-fonts) by URW++. The other photos are our own too. AI helped to write the scripts, but all the artwork is made by people.
 
 Sunsnake is designed and supervised by a human. AI was used to accelerate experimentation and to help develop parts of the code.
 
