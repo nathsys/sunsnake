@@ -24,8 +24,8 @@ The browser version needs no installation. The engine runs on your own computer 
 The other three play on Lichess from their own accounts, and their ratings are updated every hour.
 
 <p align="center">
-  <a href="https://github.com/nathsys/sunsnake-pocket"><img alt="The first moves of a game on a tiny screen, while the engine thinks about its answers" src="docs/pocket.webp" height="380"></a>
-  <img alt="Replay of a game, which ends in checkmate" src="docs/replay.gif" height="380"><br>
+  <a href="https://github.com/nathsys/sunsnake-pocket"><img alt="The first moves of a game on a tiny screen, while the engine thinks about its answers" src="docs/pocket.webp" height="310"></a>
+  <img alt="Replay of a game, which ends in checkmate" src="docs/replay.gif" height="310"><br>
   <em><a href="https://github.com/nathsys/sunsnake-pocket">Sunsnake Pocket</a>, a chess computer on a Raspberry Pi Pico, and the PC version winning with white on move 48</em>
 </p>
 
@@ -41,9 +41,10 @@ The other three play on Lichess from their own accounts, and their ratings are u
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/structure-dark.svg">
-  <img alt="One engine for the PC, the browser and the microcontrollers" src="docs/structure-light.svg">
-</picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/structure-dark.webp">
+  <img alt="One engine for the PC, the browser and three microcontrollers, which the separate project Sunsnake Pocket also uses" src="docs/structure-light.webp" width="840">
+</picture><br>
+  <em><a href="https://gitlab.gnome.org/GNOME/adwaita-icon-theme">PC</a> and <a href="https://gitlab.gnome.org/GNOME/epiphany">browser</a> by the GNOME Project, <a href="https://github.com/fritzing/fritzing-parts/blob/develop/svg/core/breadboard/STM32_Nucleo_board_breadboard.svg">NUCLEO-F411RE</a> by Fabian Althaus for Fritzing, <a href="https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html">Raspberry Pi Pico</a> by Alasdair Allan and Jack Wills, <a href="https://github.com/feedforfools/teensy-pins-helper">Teensy 4.0</a> by Denis Ronchese (<a href="https://github.com/feedforfools/teensy-pins-helper/blob/main/LICENSE">BSD license</a>). Sunsnake Pocket is a photo. The boards are drawn to scale. This picture is shared under <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</em>
 </p>
 
 <p align="center">
@@ -91,4 +92,4 @@ Sunsnake is designed and supervised by a human. AI was used to accelerate experi
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The picture with the boards has its own license, which is under it.
