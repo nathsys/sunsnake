@@ -31,13 +31,11 @@ The other three play on Lichess from their own accounts, and their ratings are u
 
 ## What makes it special
 
-- **You can take it apart.** Each of the 38 ideas in the search has its own switch, so you can turn one off and measure what it is worth. [See all ideas and their Elo](docs/ideas.md).
+- **You can take it apart.** Each of the [38 ideas in the search](#38-ideas-you-can-turn-off) has its own switch.
 - **It fits on tiny chips.** The engine doesn't use the standard library, never allocates memory and has no dependencies. The smallest board has 128 KB of RAM.
 - **It taught itself.** The network learned from games the engine played against itself, with its own scores.
 - **Every change is tested.** A change to how it plays only goes in after winning a match against the version before it, which can take thousands of games.
 - **You can build on it.** The code that is the same on every chip is separate, so a new board needs as little as 68 lines.
-
-**Building your own engine?** Feel free to take any idea from this project. You don't have to ask or give credit for an idea. If you copy code, just keep the [MIT license](LICENSE) notice with it.
 
 <p align="center">
 <picture>
@@ -53,6 +51,26 @@ The other three play on Lichess from their own accounts, and their ratings are u
   <img alt="A Teensy 4.0 between a twenty-sided die and a wooden knight, with its light on" src="docs/teensy.jpg" width="250"><br>
   <em>The NUCLEO-F411RE, the Raspberry Pi Pico and the Teensy 4.0</em>
 </p>
+
+## 38 ideas you can turn off
+
+In most engines the ideas in the search are hard to tell apart. Here each one has its own switch, so you can turn it off, play some games and see what it is worth:
+
+```
+$ cargo run --release --features switches
+setoption name LateMoveReductions value false
+```
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/ideas-dark.svg">
+  <img alt="Elo gained or lost when each of the 38 ideas is turned off" src="docs/ideas-light.svg">
+</picture>
+</p>
+
+[What each idea does and where to find it](docs/ideas.md)
+
+**Building your own engine?** Feel free to take any idea from this project. You don't have to ask or give credit for an idea. If you copy code, just keep the [MIT license](LICENSE) notice with it.
 
 ## Its best games
 
@@ -87,6 +105,8 @@ The piece-square tables in `engine/src/pst.rs` are from PeSTO by Ronald Friederi
 The chess pieces in the browser version and the network picture are from [chess-art](https://github.com/maurimo/chess-art) by Maurizio Monge.
 
 The replay is made from the animation that Lichess exports for every game.
+
+None of the pictures come from an AI image generator. The charts, the training loop and the network picture are drawn by a Python script, and the Elo numbers in them come from our own matches. The diagram with the boards is put together with [Pillow](https://github.com/python-pillow/Pillow) from drawings by the people named below it and a photo of our own, with the font [Nimbus Sans](https://github.com/ArtifexSoftware/urw-base35-fonts) by URW++. The other photos are our own too. AI helped to write the scripts, but all the artwork is made by people.
 
 Sunsnake is designed and supervised by a human. AI was used to accelerate experimentation and to help develop parts of the code.
 
