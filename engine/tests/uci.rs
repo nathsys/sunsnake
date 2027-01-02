@@ -20,8 +20,11 @@ fn fen(s: &str) -> Position {
 #[test]
 fn handshake() {
     let mut game = Game::default();
+    // Without the options that the ideas feature adds.
+    let out = send(&["uci"], &mut game);
+    let out: String = out.split_inclusive('\n').filter(|l| !l.contains("type check")).collect();
     assert_eq!(
-        send(&["uci"], &mut game),
+        out,
         concat!(
             "id name Sunsnake ",
             env!("CARGO_PKG_VERSION"),

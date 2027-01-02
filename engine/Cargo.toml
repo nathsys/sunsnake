@@ -15,6 +15,8 @@ big-net = ["nnue"]
 cont-history = []
 dsp = ["nnue"]
 m0 = ["nnue"]
+# Adds a UCI option for every idea in the search to turn it off.
+ideas = []
 
 [dependencies]
 sunsnake-core = { path = "../core" }

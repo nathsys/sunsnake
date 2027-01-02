@@ -17,6 +17,7 @@ default = ["nnue", "big-net", "cont-history"]
 nnue = ["sunsnake/nnue"]
 big-net = ["nnue", "sunsnake/big-net"]
 cont-history = ["sunsnake/cont-history"]
+ideas = ["sunsnake/ideas"]
 
 [[bin]]
 name = "sunsnake"

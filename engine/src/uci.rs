@@ -1,3 +1,4 @@
+use crate::ideas;
 use crate::learned::Learned;
 use crate::params::{hard_limit, soft_limit, style};
 use crate::search::{Limits, Search};
@@ -182,6 +183,9 @@ fn set_option(args: &str, game: &mut Game) {
         game.options.style = rating.map_or(0, style);
         return;
     }
+    if let Ok(value) = value.trim().parse() {
+        ideas::set(name.trim(), value);
+    }
     let Ok(value) = value.trim().parse::<usize>() else { return };
     if name.trim().eq_ignore_ascii_case("hash") {
         let mb = value.clamp(1, MAX_HASH_MB);
@@ -200,10 +204,13 @@ pub fn process<H: Host>(line: &str, host: &mut H, game: &mut Game) -> bool {
     match cmd {
         "quit" => return false,
         "uci" => {
+            let _ = writeln!(host, "id name Sunsnake {}\nid author nathsys", env!("CARGO_PKG_VERSION"));
+            for name in ideas::NAMES {
+                let _ = writeln!(host, "option name {name} type check default true");
+            }
             return writeln!(
                 host,
-                "id name Sunsnake {}\nid author nathsys\noption name Hash type spin default {DEFAULT_HASH_MB} min 1 max {MAX_HASH_MB}\noption name Threads type spin default 1 min 1 max {MAX_THREADS}\noption name UCI_Opponent type string default <empty>\nuciok",
-                env!("CARGO_PKG_VERSION")
+                "option name Hash type spin default {DEFAULT_HASH_MB} min 1 max {MAX_HASH_MB}\noption name Threads type spin default 1 min 1 max {MAX_THREADS}\noption name UCI_Opponent type string default <empty>\nuciok"
             )
             .is_ok();
         }

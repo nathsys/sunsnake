@@ -7,6 +7,7 @@ mod correction;
 mod dsp;
 pub mod eval;
 pub mod history;
+pub mod ideas;
 #[cfg(feature = "big-net")]
 mod layers;
 pub mod learned;

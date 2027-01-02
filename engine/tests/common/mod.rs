@@ -12,6 +12,7 @@ pub struct Mock {
 }
 
 impl Mock {
+    #[allow(dead_code)]
     pub fn with_input(lines: &[&'static str]) -> Self {
         Self { input: lines.iter().copied().collect(), ..Self::default() }
     }

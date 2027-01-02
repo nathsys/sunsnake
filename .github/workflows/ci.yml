@@ -15,8 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Desktop network, microcontroller network and no network.
-        build: ["--workspace", "-p sunsnake -p sunsnake-embedded", "--workspace --no-default-features"]
+        # Desktop network, with a switch for every idea, microcontroller network and no network.
+        build: ["--workspace", "--workspace --features sunsnake-desktop/ideas", "-p sunsnake -p sunsnake-embedded", "--workspace --no-default-features"]
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable

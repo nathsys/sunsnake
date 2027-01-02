@@ -1,6 +1,8 @@
 use sunsnake_core::*;
 
 #[cfg(feature = "cont-history")]
+use crate::ideas::{Idea::ContinuationHistory, on};
+#[cfg(feature = "cont-history")]
 use crate::learned::nudge;
 #[cfg(feature = "cont-history")]
 use crate::params::history_bonus;
@@ -30,6 +32,9 @@ impl Continuation {
 
     /// Tables for the last two moves that led to this ply.
     pub fn get(&self, ply: usize) -> ContTables<'_> {
+        if !on(ContinuationHistory) {
+            return [None; 2];
+        }
         [0, 1].map(|back| {
             let (pp, pt) = *self.prev.get(ply.wrapping_sub(back))?;
             (pp != NONE).then(|| &self.tables[back][pp][pt])

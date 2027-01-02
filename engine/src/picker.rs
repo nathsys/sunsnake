@@ -1,6 +1,7 @@
 use core::mem::MaybeUninit;
 use sunsnake_core::*;
 
+use crate::ideas::{Idea::ThreatHistory, on};
 use crate::learned::Learned;
 use crate::see::see_ge;
 
@@ -26,6 +27,9 @@ const DONE: u8 = 6;
 /// Index for whether a move leaves and enters an attacked square.
 #[inline(always)]
 pub fn danger(threats: BitBoard, from: Square, to: Square) -> usize {
+    if !on(ThreatHistory) {
+        return 0;
+    }
     (threats >> from & 1) as usize * 2 + (threats >> to & 1) as usize
 }
 
