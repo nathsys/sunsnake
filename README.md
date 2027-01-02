@@ -72,10 +72,6 @@ setoption name LateMoveReductions value false
 
 **Building your own engine?** Feel free to take any idea from this project. You don't have to ask or give credit for an idea. If you copy code, just keep the [MIT license](LICENSE) notice with it.
 
-## Its best games
-
-The highest rated bot it has beaten is [Disrespect_Fish](https://lichess.org/9z5zcBLM), rated 3026 in bullet. In [this game](https://lichess.org/1ty2dJFv) against a bot rated 2738, Sunsnake is more than a rook behind by move 24, but the black king never gets to safety. The replay is at the top of this page.
-
 ## Read more
 
 - [How it works](docs/how-it-works.md): the search, the network, the training, and the ideas that did and didn't work
