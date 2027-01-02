@@ -24,9 +24,8 @@ The browser version needs no installation. The engine runs on your own computer 
 The other three play on Lichess from their own accounts, and their ratings are updated every hour.
 
 <p align="center">
-  <img alt="A Raspberry Pi Pico next to a pen, in front of a screen where the output of its search scrolls by" src="docs/pico.webp" height="380">
-  <img alt="Replay of a game, which ends in checkmate" src="docs/replay.gif" height="380"><br>
-  <em>A Raspberry Pi Pico thinking during a game, and the PC version winning with white on move 48</em>
+  <a href="https://github.com/nathsys/sunsnake-pocket"><img alt="Two hands playing the first moves of a game on a tiny chess computer, while the engine thinks about its answers" src="docs/pocket.webp" width="720"></a><br>
+  <em><a href="https://github.com/nathsys/sunsnake-pocket">Sunsnake Pocket</a>: a chess computer that fits in your pocket, where the engine runs on a Raspberry Pi Pico</em>
 </p>
 
 ## What makes it special
@@ -55,7 +54,7 @@ The other three play on Lichess from their own accounts, and their ratings are u
 
 ## Its best games
 
-The highest rated bot it has beaten is [Disrespect_Fish](https://lichess.org/9z5zcBLM), rated 3026 in bullet. In [this game](https://lichess.org/1ty2dJFv) against a bot rated 2738, Sunsnake is more than a rook behind by move 24, but the black king never gets to safety. The replay is at the top of this page.
+The highest rated bot it has beaten is [Disrespect_Fish](https://lichess.org/9z5zcBLM), rated 3026 in bullet. In [this game](https://lichess.org/1ty2dJFv) against a bot rated 2738, Sunsnake is more than a rook behind by move 24, but the black king never gets to safety.
 
 ## Read more
 
@@ -84,8 +83,6 @@ Several ideas in the search were inspired by [Stockfish](https://github.com/offi
 The piece-square tables in `engine/src/pst.rs` are from PeSTO by Ronald Friederich, as published on the [Chess Programming Wiki](https://www.chessprogramming.org/PeSTO%27s_Evaluation_Function).
 
 The chess pieces in the browser version and the network picture are from [chess-art](https://github.com/maurimo/chess-art) by Maurizio Monge.
-
-The replay is made from the animation that Lichess exports for every game.
 
 Sunsnake is designed and supervised by a human. AI was used to accelerate experimentation and to help develop parts of the code.
 
