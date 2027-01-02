@@ -46,7 +46,7 @@ The network for microcontrollers is simpler. It has 256 values per side and one 
 
 The engine plays against itself and saves the positions with its own score and the result of the game. The games start from random openings or from positions in its own games on Lichess. The network learns to predict a mix of the two. A better network plays better games, and those are the training data for the next one.
 
-Both networks were trained on 1.5 billion positions, with [bullet](https://github.com/jw1912/bullet).
+The desktop network was trained on 2 billion positions and the one for microcontrollers on 1.5 billion, with [bullet](https://github.com/jw1912/bullet).
 
 ## Results
 
