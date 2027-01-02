@@ -20,7 +20,7 @@ fn fen(s: &str) -> Position {
 #[test]
 fn handshake() {
     let mut game = Game::default();
-    // Without the options that the ideas feature adds.
+    // Without the options that the switches feature adds.
     let out = send(&["uci"], &mut game);
     let out: String = out.split_inclusive('\n').filter(|l| !l.contains("type check")).collect();
     assert_eq!(

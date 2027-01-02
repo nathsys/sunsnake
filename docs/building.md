@@ -10,14 +10,7 @@ cargo build --release --no-default-features   # evaluation without a network
 
 The desktop engine ends up in `target/release/sunsnake` and works in any chess program that supports UCI. It has two options, `Hash` in MB and `Threads`.
 
-With `--features ideas` it also gets an option for every [idea in the search](../engine/src/ideas.rs), so you can turn one off and play a match against the complete engine:
-
-```bash
-cargo build --release --features ideas
-fastchess -engine cmd=target/release/sunsnake name=off option.NullMove=false \
-          -engine cmd=target/release/sunsnake name=on \
-          -each tc=10+0.1 -openings file=book.epd format=epd -rounds 500 -repeat -concurrency 8
-```
+With `--features switches` it also gets an option to turn off each [idea in the search](ideas.md).
 
 To run it on a board, connect it and use `cargo run --release` in its folder. The Nucleo needs [probe-rs](https://probe.rs) for this, the Pico needs [picotool](https://github.com/raspberrypi/picotool) and the Teensy needs [TyTools](https://github.com/Koromix/tytools). Hold the BOOTSEL button while you connect the Pico for the first time.
 

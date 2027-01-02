@@ -1,4 +1,4 @@
-#![cfg(feature = "ideas")]
+#![cfg(feature = "switches")]
 mod common;
 use common::Mock;
 use sunsnake::{

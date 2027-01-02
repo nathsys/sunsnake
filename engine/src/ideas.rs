@@ -1,7 +1,7 @@
 //! A switch for every idea in the search, to measure what each one is worth.
 //!
 //! In a normal build they are all on and the compiler removes the switches.
-//! With the `ideas` feature each one is a UCI option, such as `setoption name NullMove value false`.
+//! With the `switches` feature each one is a UCI option, such as `setoption name NullMove value false`.
 
 macro_rules! ideas {
     ($($(#[doc = $about:literal])+ $name:ident,)+) => {
@@ -11,7 +11,7 @@ macro_rules! ideas {
         }
 
         /// Names of the UCI options, empty in a normal build.
-        pub const NAMES: &[&str] = if cfg!(feature = "ideas") { &[$(stringify!($name)),+] } else { &[] };
+        pub const NAMES: &[&str] = if cfg!(feature = "switches") { &[$(stringify!($name)),+] } else { &[] };
     };
 }
 
@@ -107,18 +107,18 @@ ideas! {
     TimeManagement,
 }
 
-#[cfg(feature = "ideas")]
+#[cfg(feature = "switches")]
 static OFF: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
 
 /// Whether an idea is used.
-#[cfg(feature = "ideas")]
+#[cfg(feature = "switches")]
 #[inline(always)]
 pub fn on(idea: Idea) -> bool {
     OFF.load(core::sync::atomic::Ordering::Relaxed) >> idea as u64 & 1 == 0
 }
 
 /// Whether an idea is used, which is always in a normal build.
-#[cfg(not(feature = "ideas"))]
+#[cfg(not(feature = "switches"))]
 #[inline(always)]
 pub const fn on(_: Idea) -> bool {
     true
@@ -131,7 +131,7 @@ pub fn when(idea: Idea, value: i32) -> i32 {
 }
 
 /// Turns an idea on or off by its name.
-#[cfg(feature = "ideas")]
+#[cfg(feature = "switches")]
 pub fn set(name: &str, value: bool) {
     use core::sync::atomic::Ordering::Relaxed;
     if let Some(i) = NAMES.iter().position(|n| n.eq_ignore_ascii_case(name)) {
@@ -143,5 +143,5 @@ pub fn set(name: &str, value: bool) {
     }
 }
 
-#[cfg(not(feature = "ideas"))]
+#[cfg(not(feature = "switches"))]
 pub fn set(_: &str, _: bool) {}
