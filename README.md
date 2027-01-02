@@ -31,11 +31,13 @@ The other three play on Lichess from their own accounts, and their ratings are u
 
 ## What makes it special
 
-- **You can take it apart.** Each of the 38 ideas in the search has its own switch, so you can turn one off and measure what it is worth. [See all ideas and their Elo](docs/ideas.md), and use them for your own engine.
+- **You can take it apart.** Each of the 38 ideas in the search has its own switch, so you can turn one off and measure what it is worth. [See all ideas and their Elo](docs/ideas.md).
 - **It fits on tiny chips.** The engine doesn't use the standard library, never allocates memory and has no dependencies. The smallest board has 128 KB of RAM.
 - **It taught itself.** The network learned from games the engine played against itself, with its own scores.
 - **Every change is tested.** A change to how it plays only goes in after winning a match against the version before it, which can take thousands of games.
 - **You can build on it.** The code that is the same on every chip is separate, so a new board needs as little as 68 lines.
+
+**Building your own engine?** Feel free to take any idea from this project. You don't have to ask or give credit for an idea. If you copy code, just keep the [MIT license](LICENSE) notice with it.
 
 <p align="center">
 <picture>

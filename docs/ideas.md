@@ -4,6 +4,8 @@
 
 Most of a chess engine's strength comes from many small ideas that decide what to search and what to skip. In many engines they are hard to tell apart. Here you can read each of the 38 ideas on its own, turn it off, and see what it is worth.
 
+**Building your own engine?** Feel free to take any idea from this project. You don't have to ask or give credit for an idea. If you copy code, just keep the [MIT license](../LICENSE) notice with it.
+
 ## Turning an idea off
 
 A normal build uses every idea. With `--features switches` you get the same engine, but each idea is also a UCI option:
